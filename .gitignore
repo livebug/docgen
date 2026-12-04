@@ -1,0 +1,12 @@
+# 开发期 Python fixture 生成环境（不参与分发）
+.venv/
+__pycache__/
+
+# 构建产物
+/docgen
+/docgen.exe
+/dist/
+/tmp/
+
+# 本地数据
+/data/
