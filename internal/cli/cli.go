@@ -155,14 +155,26 @@ type lintFile struct {
 }
 
 func cmdLint(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("lint", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	jsonOut := fs.Bool("json", false, "JSON 输出")
-	strict := fs.Bool("strict", false, "警告也返回非零")
-	if err := fs.Parse(args); err != nil {
-		return exitUsage
+	jsonOut := false
+	strict := false
+	files := make([]string, 0, len(args))
+	for _, arg := range args {
+		switch arg {
+		case "--json":
+			jsonOut = true
+		case "--strict":
+			strict = true
+		case "-h", "--help":
+			fmt.Fprintln(stderr, "用法: docgen lint [--json] [--strict] <文件.docx>...")
+			return exitOK
+		default:
+			if strings.HasPrefix(arg, "-") {
+				fmt.Fprintf(stderr, "未知参数: %s\n", arg)
+				return exitUsage
+			}
+			files = append(files, arg)
+		}
 	}
-	files := fs.Args()
 	if len(files) == 0 {
 		fmt.Fprintln(stderr, "用法: docgen lint [--json] [--strict] <文件.docx>...")
 		return exitUsage
@@ -180,12 +192,12 @@ func cmdLint(args []string, stdout, stderr io.Writer) int {
 			continue
 		}
 		results = append(results, lintFile{File: file, OK: true, Result: result})
-		if *strict && len(result.Warnings) > 0 && code == exitOK {
+		if strict && len(result.Warnings) > 0 && code == exitOK {
 			code = exitValidation
 		}
 	}
 
-	if *jsonOut {
+	if jsonOut {
 		writeJSON(stdout, map[string]any{"ok": code == exitOK, "files": results})
 		return code
 	}
@@ -208,7 +220,6 @@ func cmdLint(args []string, stdout, stderr io.Writer) int {
 	}
 	return code
 }
-
 func cmdInspect(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("inspect", flag.ContinueOnError)
 	fs.SetOutput(stderr)

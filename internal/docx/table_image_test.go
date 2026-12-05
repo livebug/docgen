@@ -214,3 +214,33 @@ func TestRenderHyperlink(t *testing.T) {
 		t.Fatal("rich text placeholder left")
 	}
 }
+
+func TestRenderTableVariables(t *testing.T) {
+	data, err := os.ReadFile("../../testdata/fixtures/table-vars.docx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := RenderBytes(data, map[string]any{
+		"任务单号": "T-2026-001", "日期": "2026-12-05", "创建人": "张三",
+		"背景": "背景内容", "摘要": "摘要内容", "项目名称": "智慧园区", "负责人": "李四",
+	}, RenderOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := documentText(t, out)
+	for _, want := range []string{"智慧园区", "负责人：李四", "编号：T-2026-001"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("table cell value missing %q:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "{{") {
+		t.Fatalf("placeholders left:\n%s", text)
+	}
+	res, err := AnalyzeBytes(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Placeholders != 0 {
+		t.Fatalf("placeholders = %d", res.Placeholders)
+	}
+}
