@@ -1,5 +1,29 @@
 # 变更记录
 
+## 1.1.0 — 2026-12-05
+
+### 新增
+
+- **表格字段**：`{columns, rows}` → 生成 Word 表格；表头、边框、列宽、换行
+- **图片字段**：PNG/JPEG/GIF 写入 `word/media` + 关系 + `w:drawing`，支持宽高
+- **Word 原生编号**：列表字段使用 `w:numPr`，不再输出 `• ` 文本前缀
+- Web：表格行列编辑器、图片上传/预览
+- JSON Schema：table/image 的对象结构与必填项
+- 测试 fixture：`table.docx`
+- 测试：表格、图片、原生编号
+
+### 修复/改进
+
+- OOXML 关系与 Content-Types 写入改为在 `Relationships/Types` 根节点内操作
+- 图片关系 ID 与已有关系去重
+
+### 已知限制
+
+- 富文本链接仍为视觉样式，未写 `w:hyperlink`
+- Tab 分组规则固定，暂不支持拖拽/改名/合并
+- 无鉴权，仅监听 127.0.0.1
+- Windows 二进制未实机验证
+
 ## 1.0.0 — 2026-12-05
 
 clean-room 重写，全新 `main` 分支，不再沿用旧代码结构。

@@ -247,7 +247,15 @@ function isFilled(field, value) {
   }
   if (field.type === 'list') return Array.isArray(value) && value.some((v) => String(v || '').trim());
   if (field.type === 'bool') return value === true;
-  if (field.type === 'table' || field.type === 'image') return value !== null && value !== undefined && value !== '';
+  if (field.type === 'table') {
+    if (!value || typeof value !== 'object' || !Array.isArray(value.rows)) return false;
+    return value.rows.some((row) => Array.isArray(row) && row.some((cell) => String(cell || '').trim()));
+  }
+  if (field.type === 'image') {
+    if (!value) return false;
+    if (typeof value === 'string') return value.trim().length > 0;
+    return typeof value.data === 'string' && value.data.trim().length > 0;
+  }
   return String(value ?? '').trim().length > 0;
 }
 
@@ -256,7 +264,8 @@ function initValues(fields) {
   for (const f of fields) {
     if (f.type === 'list') values[f.key] = [''];
     else if (f.type === 'bool') values[f.key] = false;
-    else if (f.type === 'table' || f.type === 'image') values[f.key] = null;
+    else if (f.type === 'table') values[f.key] = { columns: ['列 1', '列 2'], rows: [['', '']] };
+    else if (f.type === 'image') values[f.key] = null;
     else values[f.key] = '';
   }
   return values;
@@ -301,8 +310,12 @@ function fieldControl(field, value) {
     </div>`;
   }
 
-  if (field.type === 'table' || field.type === 'image') {
-    return `<div class="notice-box">${icon('info')}<span>「${field.type === 'table' ? '表格' : '图片'}」字段编辑与渲染将在 v1.1 提供；当前可先留空。</span></div>`;
+  if (field.type === 'table') {
+    return tableEditor(key, state.values[field.key]);
+  }
+
+  if (field.type === 'image') {
+    return imageEditor(key, state.values[field.key]);
   }
 
   if (field.type === 'bool') {
@@ -321,6 +334,69 @@ function fieldControl(field, value) {
   }
 
   return `<input class="input" id="${esc(id)}" data-field="${key}" value="${esc(value ?? '')}" placeholder="请输入…" autocomplete="off" />`;
+}
+
+function tableEditor(key, value) {
+  let tv = value;
+  if (!tv || typeof tv !== 'object' || !Array.isArray(tv.columns)) {
+    tv = { columns: ['列 1', '列 2'], rows: [['', '']] };
+    state.values[key] = tv;
+  }
+  const cols = tv.columns.length ? tv.columns : ['列 1'];
+  const rows = Array.isArray(tv.rows) && tv.rows.length ? tv.rows : [cols.map(() => '')];
+  tv.rows = rows;
+  while (tv.rows.some((r) => !Array.isArray(r))) tv.rows = tv.rows.map((r) => (Array.isArray(r) ? r : []));
+  for (const row of tv.rows) while (row.length < cols.length) row.push('');
+  const head = cols.map((col, i) => `
+    <th><input data-table-head data-key="${key}" data-index="${i}" value="${esc(col)}" /></th>`).join('');
+  const body = tv.rows.map((row, ri) => `<tr>
+    ${cols.map((_, ci) => `<td><input data-table-cell data-key="${key}" data-row="${ri}" data-col="${ci}" value="${esc(row[ci] ?? '')}" placeholder=" " /></td>`).join('')}
+    <td class="row-action"><button type="button" class="icon-btn danger" data-action="del-table-row" data-key="${key}" data-index="${ri}" title="删除行">${icon('trash', 'icon-sm')}</button></td>
+  </tr>`).join('');
+  return `<div class="table-editor">
+    <div class="table-toolbar">
+      <span class="muted">${cols.length} 列 × ${tv.rows.length} 行</span>
+      <button type="button" class="btn btn-ghost" data-action="add-table-row" data-key="${key}">${icon('plus', 'icon-sm')}行</button>
+      <button type="button" class="btn btn-ghost" data-action="add-table-col" data-key="${key}">${icon('plus', 'icon-sm')}列</button>
+      <button type="button" class="btn btn-quiet" data-action="del-table-col" data-key="${key}">删末列</button>
+    </div>
+    <div class="table-scroll"><table class="data-table">
+      <thead><tr>${head}<th class="row-action"></th></tr></thead>
+      <tbody>${body}</tbody>
+    </table></div>
+  </div>`;
+}
+
+function imageSource(value) {
+  if (!value) return '';
+  if (typeof value === 'string') return value;
+  return typeof value.data === 'string' ? value.data : '';
+}
+
+function imageEditor(key, value) {
+  const src = imageSource(value);
+  const name = value && typeof value === 'object' && value.name ? value.name : '';
+  if (src) {
+    return `<div class="image-editor has-image" data-image-editor="${key}">
+      <input type="file" accept="image/png,image/jpeg,image/gif" data-image-input="${key}" hidden />
+      <div class="image-preview">
+        <img src="${esc(src)}" alt="图片预览" />
+        <div class="image-meta"><b>${esc(name || '已选择图片')}</b><span>PNG / JPEG / GIF</span></div>
+      </div>
+      <div class="image-actions">
+        <button type="button" class="btn btn-ghost" data-action="choose-image" data-key="${key}">${icon('upload', 'icon-sm')}更换</button>
+        <button type="button" class="btn btn-quiet" data-action="clear-image" data-key="${key}">移除</button>
+      </div>
+    </div>`;
+  }
+  return `<div class="image-editor" data-image-editor="${key}">
+    <input type="file" accept="image/png,image/jpeg,image/gif" data-image-input="${key}" hidden />
+    <div class="image-empty">
+      <span class="dropzone-icon">${icon('image')}</span>
+      <div><strong>选择一张图片</strong><p class="muted small" style="margin:2px 0 0">PNG / JPEG / GIF，≤ 20 MB</p></div>
+    </div>
+    <div class="image-actions"><button type="button" class="btn btn-ghost" data-action="choose-image" data-key="${key}">${icon('upload', 'icon-sm')}选择图片</button></div>
+  </div>`;
 }
 
 function fieldHTML(field) {
@@ -733,6 +809,54 @@ document.addEventListener('click', (e) => {
     location.hash = '#/templates';
     return;
   }
+  if (action === 'add-table-row') {
+    const key = el.dataset.key;
+    const tv = state.values[key];
+    if (!tv || !Array.isArray(tv.rows)) return;
+    const cols = Array.isArray(tv.columns) ? tv.columns.length : 0;
+    tv.rows.push(Array(cols).fill(''));
+    renderForm();
+    return;
+  }
+  if (action === 'del-table-row') {
+    const key = el.dataset.key;
+    const index = Number(el.dataset.index);
+    const tv = state.values[key];
+    if (!tv || !Array.isArray(tv.rows)) return;
+    if (tv.rows.length > 1) tv.rows.splice(index, 1);
+    else tv.rows[0] = tv.rows[0].map(() => '');
+    renderForm();
+    return;
+  }
+  if (action === 'add-table-col') {
+    const key = el.dataset.key;
+    const tv = state.values[key];
+    if (!tv || !Array.isArray(tv.columns)) return;
+    tv.columns.push(`列 ${tv.columns.length + 1}`);
+    tv.rows.forEach((row) => row.push(''));
+    renderForm();
+    return;
+  }
+  if (action === 'del-table-col') {
+    const key = el.dataset.key;
+    const tv = state.values[key];
+    if (!tv || !Array.isArray(tv.columns) || tv.columns.length <= 1) return;
+    tv.columns.pop();
+    tv.rows.forEach((row) => row.pop());
+    renderForm();
+    return;
+  }
+  if (action === 'choose-image') {
+    const root = el.closest('.image-editor');
+    const input = root && root.querySelector('input[type=file]');
+    if (input) input.click();
+    return;
+  }
+  if (action === 'clear-image') {
+    state.values[el.dataset.key] = null;
+    renderForm();
+    return;
+  }
   if (action === 'add-list') {
     const key = el.dataset.key;
     if (!Array.isArray(state.values[key])) state.values[key] = [''];
@@ -770,6 +894,25 @@ document.addEventListener('input', (e) => {
   if (target.matches('[data-rich]')) {
     const key = target.dataset.rich;
     state.values[key] = target.innerHTML;
+    clearError(key);
+    refreshProgress();
+    return;
+  }
+  if (target.matches('[data-table-head]')) {
+    const key = target.dataset.key;
+    const index = Number(target.dataset.index);
+    const tv = state.values[key];
+    if (tv && Array.isArray(tv.columns)) tv.columns[index] = target.value;
+    clearError(key);
+    refreshProgress();
+    return;
+  }
+  if (target.matches('[data-table-cell]')) {
+    const key = target.dataset.key;
+    const row = Number(target.dataset.row);
+    const col = Number(target.dataset.col);
+    const tv = state.values[key];
+    if (tv && Array.isArray(tv.rows) && Array.isArray(tv.rows[row])) tv.rows[row][col] = target.value;
     clearError(key);
     refreshProgress();
     return;
@@ -830,3 +973,20 @@ window.addEventListener('hashchange', () => {
   await ensureTemplates();
   await route();
 })();
+
+
+document.addEventListener('change', (e) => {
+  const target = e.target;
+  if (!target.matches('[data-image-input]')) return;
+  const key = target.dataset.imageInput;
+  const file = target.files && target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    state.values[key] = { data: String(reader.result || ''), mime: file.type, name: file.name };
+    clearError(key);
+    renderForm();
+  };
+  reader.readAsDataURL(file);
+  target.value = '';
+});

@@ -1,4 +1,4 @@
-# 架构（v1.0）
+# 架构（v1.1）
 
 > 相关：[需求](requirements.md) · [API](api.md) · [开发](development.md)
 
@@ -70,6 +70,28 @@ values → 归一化 key
 - 多行用 `<w:br/>`；
 - 富文本受控子集：p、b/strong、i/em、u、s、span color、ul/ol/li、a（视觉）。
 
+### 4.1 表格
+
+- 值：`{columns:[...], rows:[[...]]}`；
+- 块级占位符：插入 `<w:tbl>`；若占位符在表格单元格内，替换整个最近的表格；
+- 继承原表格 `tblPr`（样式/边框），列宽按 9000 twips 均分；
+- 表头行加 `w:tblHeader` + 浅色底纹 + 加粗；单元格文本支持换行。
+
+### 4.2 图片
+
+- 值：data URL / Base64 对象；PNG / JPEG / GIF；
+- 解码 `image.DecodeConfig` 得到宽高，默认宽 240px 等比；
+- 写入 `word/media/imageN.ext`，补 `[Content_Types].xml` 的 Default；
+- 在对应部件的 `.rels` 增加 image 关系；
+- 生成 `w:drawing/wp:inline`，EMU = px × 9525；
+- 块级占位符替换为图片段落。
+
+### 4.3 原生编号
+
+- 列表字段块级替换时创建/复用一个 bullet `abstractNum + num`；
+- 段落写 `w:numPr`，不再输出 `• ` 文本前缀；
+- 新增 `numbering.xml` 时同时补关系与 Content-Type Override。
+
 ## 5. 多模板合并
 
 - 同名字段取第一个标签，合并锚点（带 templateId/templateName）；
@@ -117,7 +139,7 @@ make release                             # Linux + Windows + SHA256
 ```
 
 - 无 CGO、无外部 Go 依赖；
-- 单文件 6.6 MB 左右，内嵌 Web；
+- 单文件 6.9–7.0 MB，内嵌 Web；
 - 交叉编译 `GOOS/GOARCH` 即可。
 
 ## 10. 决策
@@ -133,9 +155,8 @@ make release                             # Linux + Windows + SHA256
 
 ## 11. 限制
 
-- 表格/图片字段只有扫描，没有编辑/渲染（v1.1）；
-- 列表是文本前缀 + 缩进，不是 Word 原生编号；
-- 链接是视觉样式，未写 `w:hyperlink`；
+- 富文本链接是视觉样式，未写 `w:hyperlink`；
+- Tab 分组规则固定，暂不支持拖拽/改名/合并；
 - 文本框、脚注、内容控件覆盖有限；
 - 无鉴权，只监听 127.0.0.1；
 - Windows 二进制未实机验证。

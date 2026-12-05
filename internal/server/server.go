@@ -368,7 +368,7 @@ func writeError(w http.ResponseWriter, status int, code, message string, details
 
 func decodeJSON(r *http.Request, target any) error {
 	defer r.Body.Close()
-	return json.NewDecoder(io.LimitReader(r.Body, 4<<20)).Decode(target)
+	return json.NewDecoder(io.LimitReader(r.Body, 32<<20)).Decode(target)
 }
 
 func writeFile(w http.ResponseWriter, data []byte, filename, contentType string) {

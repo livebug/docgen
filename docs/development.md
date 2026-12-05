@@ -63,7 +63,7 @@ internal/
   cli/               命令
   format/            格式化
 web/                 index.html / app.js / styles.css
-testdata/fixtures/   已提交 docx
+testdata/fixtures/   已提交 docx（basic/advanced/table）
 docs/                文档
 ```
 
@@ -81,6 +81,7 @@ go vet ./...
 - 占位符语法、类型判定、拼写纠正、空占位符
 - 跨 run、表格路径、页眉页脚
 - 回填：字符串/日期/段落/富文本（颜色、列表）
+- 表格生成、图片嵌入（media/rels/content-types）、原生编号
 - 多模板合并、类型提升、冲突
 - JSON 持久化：写入、重载、删除
 

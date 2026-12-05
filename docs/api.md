@@ -1,4 +1,4 @@
-# HTTP API（v1.0）
+# HTTP API（v1.1）
 
 Base：`http://127.0.0.1:8787/api`  
 除文件下载外均为 JSON；错误统一 `{ ok:false, code, message, details? }`。
@@ -10,7 +10,7 @@ GET /api/health
 ```
 
 ```json
-{ "ok": true, "service": "docgen", "version": "1.0.0", "templates": 2 }
+{ "ok": true, "service": "docgen", "version": "1.1.0", "templates": 2 }
 ```
 
 ## 上传模板
@@ -148,6 +148,33 @@ Content-Type: application/json
 
 - `200` + `application/vnd.openxmlformats-officedocument.wordprocessingml.document`
 - `Content-Disposition` 带 UTF-8 文件名
+
+表格字段：
+
+```json
+{
+  "明细": {
+    "columns": ["项目", "金额"],
+    "rows": [["A", "100"], ["B", "200"]]
+  }
+}
+```
+
+图片字段：
+
+```json
+{
+  "附件": {
+    "data": "data:image/png;base64,...",
+    "mime": "image/png",
+    "width": 240,
+    "height": 135
+  }
+}
+```
+
+- 图片支持 png/jpeg/gif，≤ 20 MB；宽高可选，默认宽 240 等比；
+- Web 编辑器会把图片转成 data URL 后提交。
 
 多模板：
 

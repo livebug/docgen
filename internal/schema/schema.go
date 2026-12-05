@@ -30,8 +30,25 @@ func Build(fields []*docx.Field) map[string]any {
 		case placeholder.TypeMultiSelect, placeholder.TypeList:
 			prop["type"] = "array"
 			prop["items"] = map[string]any{"type": "string"}
-		case placeholder.TypeTable, placeholder.TypeImage:
+		case placeholder.TypeTable:
 			prop["type"] = "object"
+			prop["properties"] = map[string]any{
+				"columns": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+				"rows": map[string]any{
+					"type":  "array",
+					"items": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+				},
+			}
+			prop["required"] = []string{"rows"}
+		case placeholder.TypeImage:
+			prop["type"] = "object"
+			prop["properties"] = map[string]any{
+				"data":   map[string]any{"type": "string", "description": "base64 或 data URL"},
+				"mime":   map[string]any{"type": "string"},
+				"width":  map[string]any{"type": "integer"},
+				"height": map[string]any{"type": "integer"},
+			}
+			prop["required"] = []string{"data"}
 		default:
 			prop["type"] = "string"
 		}

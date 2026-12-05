@@ -189,18 +189,20 @@ func (f *Field) setType(t placeholder.Type) {
 // ---- 段落扫描 ----
 
 type paraInfo struct {
-	Node      *ooxml.Node
-	Parent    *ooxml.Node
-	Index     int
-	TablePath []int
-	Heading   int
+	Node        *ooxml.Node
+	Parent      *ooxml.Node
+	Index       int
+	TablePath   []int
+	Heading     int
+	Table       *ooxml.Node
+	TableParent *ooxml.Node
 }
 
 func collectParagraphs(root *ooxml.Node) []paraInfo {
 	var out []paraInfo
 
-	var walk func(n *ooxml.Node, tablePath []int)
-	walk = func(n *ooxml.Node, tablePath []int) {
+	var walk func(n *ooxml.Node, tablePath []int, table, tableParent *ooxml.Node)
+	walk = func(n *ooxml.Node, tablePath []int, table, tableParent *ooxml.Node) {
 		tableIdx := 0
 		for _, c := range n.Children {
 			if c.Kind != ooxml.Element {
@@ -214,22 +216,23 @@ func collectParagraphs(root *ooxml.Node) []paraInfo {
 				out = append(out, paraInfo{
 					Node: c, Parent: n, Index: len(out),
 					TablePath: cloneInts(tablePath), Heading: headingLevel(c),
+					Table: table, TableParent: tableParent,
 				})
 			case "tbl":
 				idx := tableIdx
 				tableIdx++
 				for rowIdx, tr := range c.ChildrenNamed("tr") {
 					for cellIdx, tc := range tr.ChildrenNamed("tc") {
-						walk(tc, append(cloneInts(tablePath), idx, rowIdx, cellIdx))
+						walk(tc, append(cloneInts(tablePath), idx, rowIdx, cellIdx), c, n)
 					}
 				}
 			default:
-				walk(c, tablePath)
+				walk(c, tablePath, table, tableParent)
 			}
 		}
 	}
 
-	walk(root, nil)
+	walk(root, nil, nil, nil)
 	return out
 }
 

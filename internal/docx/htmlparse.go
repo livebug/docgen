@@ -225,6 +225,7 @@ type blockSpec struct {
 	runs    []runSpec
 	ordered bool
 	index   int
+	numID   int // >0 时使用 Word 原生编号
 }
 
 func styleEqual(a, b runStyle) bool {

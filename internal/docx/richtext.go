@@ -118,17 +118,46 @@ func blocksToXML(blocks []blockSpec, pPrTemplate *ooxml.Node, baseRPr *ooxml.Nod
 				pPr = newW("pPr")
 				p.Children = append([]*ooxml.Node{pPr}, p.Children...)
 			}
-			ensureIndent(pPr)
-			prefix := "• "
-			if block.ordered {
-				prefix = strconv.Itoa(block.index+1) + ". "
+			if block.numID > 0 {
+				applyNumbering(pPr, block.numID)
+			} else {
+				ensureIndent(pPr)
+				prefix := "• "
+				if block.ordered {
+					prefix = strconv.Itoa(block.index+1) + ". "
+				}
+				prefixRun := newW("r")
+				appendRunText(prefixRun, prefix)
+				p.Children = append(p.Children, prefixRun)
 			}
-			prefixRun := newW("r")
-			appendRunText(prefixRun, prefix)
-			p.Children = append(p.Children, prefixRun)
 		}
 		p.Children = append(p.Children, runsToXML(block.runs, baseRPr)...)
 		out = append(out, p)
 	}
 	return out
+}
+
+func applyNumbering(pPr *ooxml.Node, numID int) {
+	for i := len(pPr.Children) - 1; i >= 0; i-- {
+		if pPr.Children[i].Kind == ooxml.Element && pPr.Children[i].Local == "numPr" {
+			pPr.Children = append(pPr.Children[:i], pPr.Children[i+1:]...)
+		}
+	}
+	numPr := newW("numPr")
+	ilvl := newW("ilvl")
+	ilvl.SetAttr("w", "val", "0")
+	num := newW("numId")
+	num.SetAttr("w", "val", strconv.Itoa(numID))
+	numPr.Children = append(numPr.Children, ilvl, num)
+
+	insert := 0
+	for i, child := range pPr.Children {
+		if child.Kind == ooxml.Element && child.Local == "pStyle" {
+			insert = i + 1
+			break
+		}
+	}
+	pPr.Children = append(pPr.Children, nil)
+	copy(pPr.Children[insert+1:], pPr.Children[insert:])
+	pPr.Children[insert] = numPr
 }

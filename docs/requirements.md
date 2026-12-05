@@ -1,6 +1,6 @@
-# docgen 需求（v1.0）
+# docgen 需求（v1.1）
 
-- 版本：1.0.0
+- 版本：1.1.0
 - 日期：2026-12-05
 - 定位：本地优先的 Word 模板填充工具
 - 形态：**单二进制**（Go 内核 + 内嵌 Web），CLI 与 Web 双入口
@@ -61,12 +61,26 @@
 | 单选 | select | 下拉 | string |
 | 多选 | multiselect | 复选 | string[] |
 | 布尔 | bool/checkbox | 勾选 | boolean |
-| 列表 | list | 条目编辑 | string[] |
-| 表格 | table | v1.1 | object |
-| 图片 | image | v1.1 | object |
+| 列表 | list | 条目编辑 + Word 原生编号 | string[] |
+| 表格 | table | 行列编辑 / 生成 Word 表格 | `{columns, rows}` |
+| 图片 | image | 上传 / 嵌入 | `{data, mime, width?, height?}` |
 | 标题 | heading | 单行输入 | string |
 
 富文本支持：段落、粗、斜、下划线、删除线、颜色、列表、链接（视觉）。
+
+表格值：
+
+```json
+{"columns":["项目","金额"],"rows":[["A","100"],["B","200"]]}
+```
+
+图片值：
+
+```json
+{"data":"data:image/png;base64,...","mime":"image/png","width":240,"height":135}
+```
+
+图片支持 PNG / JPEG / GIF；未给尺寸时按宽度 240px 等比缩放。
 
 ## 5. 表单
 
@@ -75,7 +89,7 @@
 - 小控件（字符串/数字/日期/单选/多选/布尔/标题）→「基本信息」一页；
 - 大控件（段落/富文本/列表/表格/图片）各自一个 Tab；
 - Tab 显示完成度；校验失败跳到出错 Tab；
-- 分组规则固定，v1.1 再做拖拽自定义。
+- 分组规则固定，v1.2 再做拖拽/改名/合并。
 
 ### 5.2 单页长表单
 
@@ -132,7 +146,7 @@ docgen help
 
 | 维度 | 要求 |
 |---|---|
-| 体积 | Linux/Windows 单文件 6–7 MB |
+| 体积 | Linux 6.9 MB / Windows 7.0 MB |
 | 内存 | 服务 ~16 MB；CLI ~11 MB |
 | 启动 | CLI 2–5 ms |
 | 平台 | Linux / Windows x64（交叉编译） |
@@ -145,6 +159,9 @@ docgen help
 - 测试模板 5 字段全部识别，类型正确；
 - 渲染后 LibreOffice/Word 打开无损坏，字体/标题/页眉保留；
 - 富文本加粗、颜色、列表可见；
+- 表格按列/行生成，LibreOffice 打开正常；
+- 图片嵌入 media + 关系，LibreOffice 可见；
+- 列表使用 Word 原生 `numPr`，不出现文本 `• ` 前缀；
 - 两个同名字段模板合并后只填一次，zip 内两份都正确；
 - 无 Go/Bun/Node 环境运行单文件，Web 与 CLI 均可用；
 - 重启服务后模板仍在。
@@ -154,5 +171,5 @@ docgen help
 | 版本 | 内容 |
 |---|---|
 | v1.0 ✅ | 解析/回填/富文本/多模板/Web/CLI/API/持久化/单文件 |
-| v1.1 | 表格/图片字段、Word 原生编号、Tab 自定义 |
-| v1.2 | OpenAPI、鉴权、局域网访问 |
+| v1.1 ✅ | 表格/图片字段、Word 原生编号、表格/图片 Web 编辑器 |
+| v1.2 | Tab 自定义（拖拽/改名/合并）、OpenAPI、鉴权 |

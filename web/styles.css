@@ -300,3 +300,30 @@ button, input, textarea, select { font-family: inherit; font-size: 14px; color: 
   .batch-bar { bottom: 12px; width: calc(100vw - 24px); padding: 10px 12px; flex-wrap: wrap; }
   .batch-info span { display: none; }
 }
+
+/* data table */
+.table-editor { border: 1px solid var(--line2); border-radius: 11px; background: #fff; overflow: hidden; }
+.table-toolbar { display: flex; align-items: center; gap: 6px; padding: 7px 9px; background: #fafbfc; border-bottom: 1px solid var(--line); }
+.table-toolbar .muted { margin-right: auto; font-size: 11.5px; }
+.table-scroll { overflow-x: auto; }
+.data-table { width: 100%; border-collapse: collapse; min-width: 420px; }
+.data-table th, .data-table td { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); padding: 0; }
+.data-table th:last-child, .data-table td:last-child { border-right: 0; }
+.data-table tr:last-child td { border-bottom: 0; }
+.data-table th { background: #eef2ff; }
+.data-table th input, .data-table td input { width: 100%; height: 38px; padding: 0 10px; border: 0; background: transparent; font-size: 13px; outline: none; }
+.data-table th input { font-weight: 650; color: #28407a; }
+.data-table td input:focus, .data-table th input:focus { background: #fff; box-shadow: inset 0 0 0 2px rgba(47,92,255,.22); }
+.data-table .row-action { width: 40px; text-align: center; background: #fafbfc; }
+.data-table .row-action .icon-btn { width: 28px; height: 28px; }
+
+/* image */
+.image-editor { border: 1.5px dashed var(--line2); border-radius: 12px; padding: 16px; background: #fafbfc; }
+.image-editor.has-image { border-style: solid; border-color: var(--line); background: #fff; }
+.image-preview { display: flex; align-items: center; gap: 16px; }
+.image-preview img { max-width: 240px; max-height: 160px; border-radius: 8px; border: 1px solid var(--line); object-fit: contain; background: #fff; }
+.image-empty { display: flex; align-items: center; gap: 13px; color: var(--muted); }
+.image-empty .dropzone-icon { width: 42px; height: 42px; background: #fff; }
+.image-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.image-meta { font-size: 12px; color: var(--muted); min-width: 0; }
+.image-meta b { display: block; color: var(--ink); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }

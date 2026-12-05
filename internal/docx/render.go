@@ -14,6 +14,18 @@ type RenderOptions struct {
 	Format format.Options
 }
 
+type renderContext struct {
+	pkg         *ooxml.Package
+	nextID      int
+	bulletNumID int
+}
+
+func (c *renderContext) nextDrawingID() int {
+	id := c.nextID
+	c.nextID++
+	return id
+}
+
 func valueString(value any) string {
 	if value == nil {
 		return ""
@@ -156,14 +168,21 @@ func replaceInline(paragraph *ooxml.Node, segments []textSeg, match placeholder.
 
 	fallback := func() {
 		replacement := listJoin(value)
-		if typ == placeholder.TypeRichText {
+		switch typ {
+		case placeholder.TypeRichText:
 			parts := htmlToInlineRuns(valueString(value))
 			var b strings.Builder
 			for _, run := range parts {
 				b.WriteString(run.text)
 			}
 			replacement = strings.ReplaceAll(b.String(), "\n", " ")
-		} else if typ != placeholder.TypeList {
+		case placeholder.TypeTable:
+			replacement = "[表格]"
+		case placeholder.TypeImage:
+			replacement = "[图片]"
+		case placeholder.TypeList:
+			// 行内列表用顿号连接。
+		default:
 			replacement = format.Value(typ, value, options.Format)
 		}
 		replacePlain(overlap, match, replacement)
@@ -205,6 +224,10 @@ func replaceInline(paragraph *ooxml.Node, segments []textSeg, match placeholder.
 		if text != "" {
 			replacement = append(replacement, runsToXML([]runSpec{{text: text}}, baseRPr)...)
 		}
+	case typ == placeholder.TypeTable:
+		replacement = append(replacement, runsToXML([]runSpec{{text: "[表格]"}}, baseRPr)...)
+	case typ == placeholder.TypeImage:
+		replacement = append(replacement, runsToXML([]runSpec{{text: "[图片]"}}, baseRPr)...)
 	default:
 		text := format.Value(typ, value, options.Format)
 		if text != "" {
@@ -257,7 +280,7 @@ func replaceRichBlock(info paraInfo, value any) bool {
 	return true
 }
 
-func replaceListBlock(info paraInfo, value any) bool {
+func replaceListBlock(ctx *renderContext, part string, info paraInfo, value any) bool {
 	parent := info.Parent
 	if parent == nil {
 		return false
@@ -282,9 +305,18 @@ func replaceListBlock(info paraInfo, value any) bool {
 	if len(filtered) == 0 {
 		return replaceRichBlock(info, "")
 	}
+	numID := 0
+	if ctx != nil {
+		if ctx.bulletNumID == 0 {
+			if id, err := ensureBulletNumbering(ctx.pkg, part); err == nil {
+				ctx.bulletNumID = id
+			}
+		}
+		numID = ctx.bulletNumID
+	}
 	blocks := make([]blockSpec, 0, len(filtered))
 	for i, item := range filtered {
-		blocks = append(blocks, blockSpec{kind: "li", runs: []runSpec{{text: item}}, index: i})
+		blocks = append(blocks, blockSpec{kind: "li", runs: []runSpec{{text: item}}, index: i, numID: numID})
 	}
 	pPr := info.Node.FirstChild("pPr")
 	baseRPr := firstRunRPr(info.Node)
@@ -301,7 +333,7 @@ func replaceListBlock(info paraInfo, value any) bool {
 	return true
 }
 
-func renderParagraph(info paraInfo, values map[string]any, types map[string]placeholder.Type, options RenderOptions) bool {
+func renderParagraph(ctx *renderContext, part string, info paraInfo, values map[string]any, types map[string]placeholder.Type, options RenderOptions) bool {
 	changed := false
 	for guard := 0; guard < 200; guard++ {
 		text, segments := paragraphText(info.Node)
@@ -335,7 +367,13 @@ func renderParagraph(info paraInfo, values map[string]any, types map[string]plac
 			return replaceRichBlock(info, value) || changed
 		}
 		if typ == placeholder.TypeList && blockOnly {
-			return replaceListBlock(info, value) || changed
+			return replaceListBlock(ctx, part, info, value) || changed
+		}
+		if typ == placeholder.TypeTable && blockOnly {
+			return replaceTableBlock(info, value) || changed
+		}
+		if typ == placeholder.TypeImage && blockOnly {
+			return replaceImageBlock(ctx, part, info, value) || changed
 		}
 		replaceInline(info.Node, segments, *selected, typ, value, options)
 		changed = true
@@ -348,6 +386,7 @@ func RenderPackage(pkg *ooxml.Package, values map[string]any, options RenderOpti
 	valueMap := normalizeValueMap(values)
 	typeMap := normalizeTypeMap(options.Types)
 
+	ctx := &renderContext{pkg: pkg, nextID: maxDrawingID(pkg)}
 	for _, part := range pkg.TextParts() {
 		root, err := pkg.ParsePart(part)
 		if err != nil {
@@ -356,7 +395,7 @@ func RenderPackage(pkg *ooxml.Package, values map[string]any, options RenderOpti
 		paragraphs := collectParagraphs(root)
 		changed := false
 		for i := len(paragraphs) - 1; i >= 0; i-- {
-			if renderParagraph(paragraphs[i], valueMap, typeMap, options) {
+			if renderParagraph(ctx, part, paragraphs[i], valueMap, typeMap, options) {
 				changed = true
 			}
 		}

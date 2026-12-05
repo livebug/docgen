@@ -6,11 +6,15 @@
 - **CLI**：JSON 输入输出，适合 AI Agent / 脚本。
 - **单文件**：Go 编译，内嵌 Web + API，目标机不需要任何运行时。
 
-版本：**v1.0.0**（clean-room 重写）
+版本：**v1.1.0**（clean-room 重写 + 表格/图片/原生编号）
 
 ![模板库](docs/screenshots/10-templates.png)
 
 ![表单](docs/screenshots/11-form.png)
+
+![表格填写](docs/screenshots/16-table.png)
+
+![图片上传](docs/screenshots/17-image.png)
 
 ![生成的 Word（LibreOffice 验证）](docs/screenshots/13-render-result.png)
 
@@ -18,10 +22,11 @@
 
 - 占位符：中文、无前缀、类型可选、跨 run、表格内、页眉页脚、同名去重
 - 类型：字符串 / 段落 / 富文本 / 数字 / 日期 / 单选 / 多选 / 布尔 / 列表 / 表格 / 图片 / 标题
-- 回填：保持原字体、标题、页眉页脚；富文本支持粗/斜/下划线/颜色/列表/链接
+- 回填：保持原字体、标题、页眉页脚；富文本支持粗/斜/下划线/颜色/链接
+- 高级：**表格字段**（列/行数据生成 Word 表格）、**图片字段**（PNG/JPEG/GIF 嵌入）、**Word 原生项目编号**
 - 多模板：同名字段合并、类型冲突检测、一次填写、批量 zip
 - 持久化：模板与解析结果存 JSON 索引 + 文件，重启不丢
-- 单文件：Linux / Windows，约 6.6 MB，无 Go / Node / Python 依赖
+- 单文件：Linux 6.9 MB / Windows 7.0 MB，无 Go / Node / Python 依赖
 
 ## 快速开始
 
@@ -104,8 +109,8 @@ make release    # Linux + Windows 单文件 + SHA256SUMS
 产物：
 
 ```text
-dist/docgen-1.0.0-linux-x64
-dist/docgen-1.0.0-windows-x64.exe
+dist/docgen-1.1.0-linux-x64
+dist/docgen-1.1.0-windows-x64.exe
 dist/SHA256SUMS.txt
 ```
 
@@ -136,10 +141,25 @@ docs/                需求、架构、API、开发、变更
 - [开发](docs/development.md)
 - [变更](docs/CHANGELOG.md)
 
+## 表格 / 图片值
+
+表格字段：
+
+```json
+{ "columns": ["项目", "金额"], "rows": [["A", "100"], ["B", "200"]] }
+```
+
+图片字段：
+
+```json
+{ "data": "data:image/png;base64,...", "mime": "image/png", "width": 240, "height": 135 }
+```
+
+Web 端表格可直接编辑行列，图片可直接上传；CLI/API 传上述对象。
+
 ## 限制
 
-- 表格 / 图片字段只解析不渲染（v1.1）
-- 列表用 `•` / 序号文本，不是 Word 原生编号
 - 链接为视觉样式，未写 `w:hyperlink`
+- Tab 分组规则固定，暂不支持拖拽/改名/合并
 - 无鉴权，仅监听 `127.0.0.1`
 - Windows 二进制已交叉编译，未在 Windows 实机验证
