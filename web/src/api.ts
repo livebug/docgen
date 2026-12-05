@@ -1,4 +1,4 @@
-import type { Template } from './types.ts';
+import type { MergeResponse, Template } from './types.ts';
 
 async function readError(res: Response): Promise<string> {
   try {
@@ -26,11 +26,21 @@ export async function uploadTemplates(files: File[]): Promise<Template[]> {
   return body.templates;
 }
 
-export async function renderDocument(templateId: string, values: Record<string, unknown>): Promise<Blob> {
+export async function mergeTemplates(templateIds: string[]): Promise<MergeResponse> {
+  const res = await fetch('/api/schemas/merge', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ templateIds }),
+  });
+  if (!res.ok) throw new Error(await readError(res));
+  return (await res.json()) as MergeResponse;
+}
+
+export async function renderDocuments(templateIds: string[], values: Record<string, unknown>): Promise<Blob> {
   const res = await fetch('/api/renders', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ templateId, values }),
+    body: JSON.stringify({ templateIds, values }),
   });
   if (!res.ok) throw new Error(await readError(res));
   return res.blob();

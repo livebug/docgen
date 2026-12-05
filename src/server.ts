@@ -1,7 +1,9 @@
 #!/usr/bin/env bun
 import { randomUUID } from 'node:crypto';
+import { zipSync } from 'fflate';
 import { renderDocx } from './docx/render.ts';
 import { scanDocx } from './docx/scan.ts';
+import { mergeScans } from './merge.ts';
 import type { FieldType, ScanResult } from './types.ts';
 import { isEmptyValue, normalizeValueMap } from './values.ts';
 
@@ -74,23 +76,62 @@ async function handleUpload(req: Request): Promise<Response> {
   return json({ ok: true, templates: uploaded }, 201);
 }
 
+async function handleMerge(req: Request): Promise<Response> {
+  const body = (await req.json()) as { templateIds?: string[] };
+  const ids = [...new Set(body.templateIds ?? [])];
+  if (!ids.length) return fail(400, 'NO_TEMPLATE', '请选择至少一个模板');
+
+  const list: StoredTemplate[] = [];
+  for (const id of ids) {
+    const template = templates.get(id);
+    if (!template) return fail(404, 'TEMPLATE_NOT_FOUND', `模板不存在或已过期：${id}`);
+    list.push(template);
+  }
+
+  const merged = mergeScans(list.map((t) => ({ id: t.id, name: t.name, scan: t.scan })));
+  return json({
+    ok: true,
+    templates: list.map((t) => ({ id: t.id, name: t.name })),
+    fields: merged.fields,
+    warnings: merged.warnings,
+    conflicts: merged.conflicts,
+  });
+}
+
+const uniqueDocxName = (base: string, used: Set<string>): string => {
+  let name = `${base}_已填.docx`;
+  let i = 2;
+  while (used.has(name)) name = `${base}_已填(${i++}).docx`;
+  used.add(name);
+  return name;
+};
+
 async function handleRender(req: Request): Promise<Response> {
   const body = (await req.json()) as {
     templateId?: string;
     templateIds?: string[];
     values?: Record<string, unknown>;
   };
-  const ids = body.templateIds ?? (body.templateId ? [body.templateId] : []);
+  const ids = [...new Set(body.templateIds ?? (body.templateId ? [body.templateId] : []))];
   const values = body.values ?? {};
 
   if (!ids.length) return fail(400, 'NO_TEMPLATE', '缺少 templateId');
-  if (ids.length > 1) return fail(400, 'NOT_IMPLEMENTED', '批量渲染尚未实现（M5）');
+  if (ids.length > MAX_FILES) return fail(413, 'TOO_MANY_TEMPLATES', `一次最多渲染 ${MAX_FILES} 个模板`);
 
-  const template = templates.get(ids[0]);
-  if (!template) return fail(404, 'TEMPLATE_NOT_FOUND', '模板不存在或已过期');
+  const list: StoredTemplate[] = [];
+  for (const id of ids) {
+    const template = templates.get(id);
+    if (!template) return fail(404, 'TEMPLATE_NOT_FOUND', `模板不存在或已过期：${id}`);
+    list.push(template);
+  }
+
+  const merged = mergeScans(list.map((t) => ({ id: t.id, name: t.name, scan: t.scan })));
+  if (merged.conflicts.length) {
+    return fail(422, 'SCHEMA_CONFLICT', '多个模板的字段类型冲突，无法一起填写', merged.conflicts);
+  }
 
   const normalized = normalizeValueMap(values);
-  const missing = template.scan.fields.filter((f) => f.required && isEmptyValue(normalized.get(f.key)));
+  const missing = merged.fields.filter((f) => f.required && isEmptyValue(normalized.get(f.key)));
   if (missing.length) {
     return fail(
       422,
@@ -101,15 +142,35 @@ async function handleRender(req: Request): Promise<Response> {
   }
 
   const types: Record<string, FieldType> = {};
-  for (const field of template.scan.fields) types[field.key] = field.type;
+  for (const field of merged.fields) types[field.key] = field.type;
 
   try {
-    const output = renderDocx(template.bytes, values, { types });
-    const filename = `${template.name.replace(/\.docx$/i, '')}_已填.docx`;
-    return new Response(output as unknown as BodyInit, {
+    if (list.length === 1) {
+      const template = list[0];
+      const output = renderDocx(template.bytes, values, { types });
+      const filename = `${template.name.replace(/\.docx$/i, '')}_已填.docx`;
+      return new Response(output as unknown as BodyInit, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`,
+          ...cors,
+        },
+      });
+    }
+
+    const used = new Set<string>();
+    const entries: Record<string, Uint8Array> = {};
+    for (const template of list) {
+      const base = template.name.replace(/\.docx$/i, '');
+      entries[uniqueDocxName(base, used)] = renderDocx(template.bytes, values, { types });
+    }
+    const zip = zipSync(entries, { level: 6 });
+    const filename = `批量填写_${list.length}个模板.zip`;
+    return new Response(zip as unknown as BodyInit, {
       status: 200,
       headers: {
-        'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'Content-Type': 'application/zip',
         'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`,
         ...cors,
       },
@@ -135,6 +196,7 @@ const server = Bun.serve({
     if (url.pathname === '/api/templates' && method === 'GET') {
       return json({ ok: true, templates: [...templates.values()].map(publicTemplate) });
     }
+    if (url.pathname === '/api/schemas/merge' && method === 'POST') return handleMerge(req);
     if (url.pathname === '/api/renders' && method === 'POST') return handleRender(req);
 
     const match = /^\/api\/templates\/([^/]+)$/.exec(url.pathname);

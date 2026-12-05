@@ -629,7 +629,7 @@ CLI ───►│          │
 | M2 ✅ | 回填：字符串/段落/日期/数字 + 富文本 | CLI 渲染通过；LibreOffice 打开版式正确 |
 | M3 ✅ | Web：上传、模板库、Tab/长表单、生成下载 | React MVP + 浏览器 E2E 通过 |
 | M4 ◐ | Tab 自动分组已做；拖拽/改名/合并待做 | 自动规则验收通过 |
-| M5 | 多文档合并 + 批量 zip | 两份模板同字段复用验收 |
+| M5 ✅ | 多文档合并 + 批量 zip | 两份同名字段模板复用、下载 zip，浏览器 E2E 通过 |
 | M6 ◐ | 富文本/列表已做；表格/图片/标题待完善 | 富文本 fixture 通过 |
 | M7 ◐ | REST 上传/列表/渲染已做；OpenAPI/Schema/MCP 待做 | curl 走通 |
 | M8 | 单文件打包/移植/安全/文档 | 待做 |
@@ -659,5 +659,6 @@ CLI ───►│          │
 - ✅ CLI：`lint` / `inspect` / `types` / `render`，`--json`、稳定退出码。
 - ✅ REST：`POST /api/templates`、`GET /api/templates`、`POST /api/renders`、健康检查。
 - ✅ Web（React + TS）：上传、模板库、书签 Tab/长表单切换、富文本工具栏、生成下载。
-- ✅ 验证：22 个单测；Puppeteer 浏览器 E2E；LibreOffice 转 PDF 版式检查。
-- ⏳ 下一步：M4 自定义布局、M5 多文档合并、M6 表格/图片字段、M7 OpenAPI/Schema/MCP、M8 单文件打包。
+- ✅ 多模板：卡片勾选、`POST /api/schemas/merge` 合并 schema、同名字段复用、批量渲染 zip。
+- ✅ 验证：29 个单测；Puppeteer 浏览器 E2E（单模板 + 多模板）；LibreOffice 转 PDF 版式检查。
+- ⏳ 下一步：M4 自定义布局、M6 表格/图片字段、M7 OpenAPI/Schema/MCP、M8 单文件打包。

@@ -7,13 +7,18 @@
 > - ✅ 占位符解析、字段聚合、同名去重、跨 run 识别
 > - ✅ 回填：字符串 / 日期 / 数字 / 段落 / 富文本（加粗、斜体、下划线、颜色、列表、链接）
 > - ✅ React + TypeScript Web：上传、模板库、书签 Tab / 单页长表单、富文本编辑、生成下载
-> - ✅ REST API：上传模板、模板列表、渲染下载
+> - ✅ 多模板：勾选 2 个及以上，同名字段合并、一次填写、批量 zip 下载
+> - ✅ REST API：上传模板、模板列表、schema 合并、单/批量渲染下载
 > - ✅ CLI：`lint` / `inspect` / `types` / `render`
 > - ⏳ 表格 / 图片字段渲染、多文档合并、OpenAPI、MCP、单文件分发
 
 ![模板库](docs/screenshots/10-react-templates.png)
 
 ![书签 Tab 表单](docs/screenshots/11-react-form.png)
+
+![勾选多个模板一起填写](docs/screenshots/14-batch-select.png)
+
+![批量填写：同名字段只填一次](docs/screenshots/15-batch-form.png)
 
 ![生成的 Word（LibreOffice 打开验证）](docs/screenshots/13-render-result.png)
 
@@ -95,17 +100,30 @@ curl -X POST http://127.0.0.1:8787/api/templates \
 # 模板列表
 curl http://127.0.0.1:8787/api/templates
 
+# 合并多个模板的字段模型（同名字段去重 + 类型冲突检测）
+curl -X POST http://127.0.0.1:8787/api/schemas/merge \
+  -H 'Content-Type: application/json' \
+  -d '{"templateIds":["<id1>","<id2>"]}'
+
 # 渲染（templateId 来自上传响应）
 curl -X POST http://127.0.0.1:8787/api/renders \
   -H 'Content-Type: application/json' \
   -d '{"templateId":"<id>","values":{"任务单号":"T1","日期":"2026-12-05","创建人":"张三","背景":"<p>富文本</p>","摘要":"摘要"}}' \
   -o filled.docx
+
+# 批量：传 templateIds，返回 zip（每个模板一份填充后的 docx）
+curl -X POST http://127.0.0.1:8787/api/renders \
+  -H 'Content-Type: application/json' \
+  -d '{"templateIds":["<id1>","<id2>"],"values":{"任务单号":"T1","日期":"2026-12-05","创建人":"张三","背景":"<p>富文本</p>","摘要":"摘要"}}' \
+  -o batch.zip
 ```
+
+同名字段按归一化名称合并（中英文、空格、大小写）；类型不兼容时返回 `422 SCHEMA_CONFLICT` 并列出各模板的类型。
 
 ## 测试
 
 ```bash
-bun test          # 22 个用例：占位符、扫描、回填、页眉页脚、富文本
+bun test          # 29 个用例：占位符、扫描、回填、页眉页脚、富文本、多模板合并
 bun run typecheck
 ```
 
@@ -133,7 +151,7 @@ docs/                 需求、设计、截图
 ## 路线
 
 - M4：Tab 分组自定义（拖拽/改名/合并）
-- M5：多文档上传、同名字段复用、批量 zip
+- M5 ✅：多文档勾选、同名字段复用、批量 zip（已实现）
 - M6：表格 / 图片字段、真正的 Word 编号列表
 - M7：OpenAPI、JSON Schema、capabilities、幂等、MCP
 - M8：Bun 单文件打包、离线分发、安全加固

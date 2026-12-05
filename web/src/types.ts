@@ -21,6 +21,8 @@ export interface Occurrence {
   end: number;
   raw: string;
   context?: string;
+  templateId?: string;
+  templateName?: string;
 }
 
 export interface Field {
@@ -39,6 +41,7 @@ export interface Warning {
   part?: string;
   paragraph: number;
   raw?: string;
+  templateName?: string;
 }
 
 export interface Template {
@@ -58,3 +61,24 @@ export interface Group {
 }
 
 export type Layout = 'tab' | 'long';
+
+export interface MergeConflictType {
+  templateId: string;
+  templateName: string;
+  type: FieldType;
+  typeName: string;
+}
+
+export interface MergeConflict {
+  key: string;
+  label: string;
+  types: MergeConflictType[];
+}
+
+export interface MergeResponse {
+  ok: boolean;
+  fields: Field[];
+  warnings: Warning[];
+  conflicts: MergeConflict[];
+  templates: Array<{ id: string; name: string }>;
+}

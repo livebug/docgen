@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { listTemplates, uploadTemplates } from './api.ts';
-import type { Layout, Template } from './types.ts';
+import { listTemplates, mergeTemplates, uploadTemplates } from './api.ts';
+import type { Layout, MergeConflict, Template } from './types.ts';
 import { TemplatesPage } from './TemplatesPage.tsx';
 import { FormPage } from './FormPage.tsx';
 import { Icon } from './icons.tsx';
@@ -8,11 +8,16 @@ import { Icon } from './icons.tsx';
 export default function App() {
   const [templates, setTemplates] = useState<Template[]>([]);
   const [active, setActive] = useState<Template | null>(null);
+  const [batch, setBatch] = useState<{ template: Template; ids: string[] } | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [conflicts, setConflicts] = useState<MergeConflict[] | null>(null);
+  const [merging, setMerging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
+
   const [initialTemplateId] = useState(() => new URLSearchParams(window.location.search).get('template'));
   const [initialLayout] = useState<Layout>(() =>
     new URLSearchParams(window.location.search).get('layout') === 'long' ? 'long' : 'tab'
@@ -38,10 +43,14 @@ export default function App() {
   }, [reloadKey]);
 
   useEffect(() => {
-    if (!initialTemplateId || active) return;
+    if (!initialTemplateId || active || batch) return;
     const match = templates.find((t) => t.id === initialTemplateId);
     if (match) setActive(match);
-  }, [templates, initialTemplateId, active]);
+  }, [templates, initialTemplateId, active, batch]);
+
+  useEffect(() => {
+    setSelectedIds((prev) => prev.filter((id) => templates.some((t) => t.id === id)));
+  }, [templates]);
 
   useEffect(() => {
     if (!toast) return;
@@ -59,6 +68,42 @@ export default function App() {
       setToast(err instanceof Error ? err.message : String(err));
     } finally {
       setUploading(false);
+    }
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const openSingle = (template: Template) => {
+    setBatch(null);
+    setActive(template);
+  };
+
+  const startBatch = async () => {
+    if (selectedIds.length < 2 || merging) return;
+    setMerging(true);
+    try {
+      const merged = await mergeTemplates(selectedIds);
+      if (merged.conflicts.length) {
+        setConflicts(merged.conflicts);
+        return;
+      }
+      const template: Template = {
+        id: 'batch',
+        name: '批量填写',
+        fieldCount: merged.fields.length,
+        placeholders: merged.fields.reduce((n, f) => n + f.occurrences.length, 0),
+        fields: merged.fields,
+        warnings: merged.warnings,
+        createdAt: new Date().toISOString(),
+      };
+      setActive(null);
+      setBatch({ template, ids: selectedIds });
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : String(err));
+    } finally {
+      setMerging(false);
     }
   };
 
@@ -81,7 +126,7 @@ export default function App() {
           <h2>无法连接本地 API</h2>
           <p>{error}</p>
           <p className="muted small">
-            请先运行 <code>bun run src/server.ts</code>（默认 127.0.0.1:8787）。
+            请先运行 <code>bun run dev:api</code>（默认 127.0.0.1:8787）。
           </p>
           <button className="btn btn-primary" onClick={() => setReloadKey((k) => k + 1)}>
             重试
@@ -93,10 +138,20 @@ export default function App() {
 
   return (
     <>
-      {active ? (
+      {batch ? (
+        <FormPage
+          key="batch"
+          template={batch.template}
+          templateIds={batch.ids}
+          initialLayout={initialLayout}
+          onBack={() => setBatch(null)}
+          notify={setToast}
+        />
+      ) : active ? (
         <FormPage
           key={active.id}
           template={active}
+          templateIds={[active.id]}
           initialLayout={initialLayout}
           onBack={() => setActive(null)}
           notify={setToast}
@@ -104,11 +159,55 @@ export default function App() {
       ) : (
         <TemplatesPage
           templates={templates}
+          selectedIds={selectedIds}
           uploading={uploading}
-          onOpen={setActive}
+          merging={merging}
+          onOpen={openSingle}
           onUpload={upload}
+          onToggleSelect={toggleSelect}
+          onClearSelection={() => setSelectedIds([])}
+          onBatch={() => void startBatch()}
         />
       )}
+
+      {conflicts && (
+        <div
+          className="modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setConflicts(null);
+          }}
+        >
+          <div className="modal" role="dialog" aria-modal="true" aria-label="字段类型冲突">
+            <div className="modal-head">
+              <h2>字段类型冲突</h2>
+              <p>这些字段在不同模板里的类型不兼容，需要先调整模板或拆分字段。</p>
+            </div>
+            <div className="modal-body">
+              <div className="conflict-list">
+                {conflicts.map((c) => (
+                  <div className="conflict-item" key={c.key}>
+                    <strong>{c.label}</strong>
+                    <ul>
+                      {c.types.map((t) => (
+                        <li key={`${c.key}_${t.templateId}`}>
+                          {t.templateName}
+                          <span className="chip">{t.typeName}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="modal-foot">
+              <button className="btn btn-primary" onClick={() => setConflicts(null)}>
+                知道了
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className={`toast ${toast ? 'show' : ''}`} role="status" aria-live="polite">
         {toast}
       </div>

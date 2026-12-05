@@ -4,9 +4,14 @@ import { Icon } from './icons.tsx';
 
 interface Props {
   templates: Template[];
+  selectedIds: string[];
   uploading: boolean;
+  merging: boolean;
   onOpen: (template: Template) => void;
   onUpload: (files: File[]) => Promise<void>;
+  onToggleSelect: (id: string) => void;
+  onClearSelection: () => void;
+  onBatch: () => void;
 }
 
 const TYPE_LABEL: Record<string, string> = {
@@ -24,10 +29,28 @@ const TYPE_LABEL: Record<string, string> = {
   heading: '标题',
 };
 
-function TemplateCard({ template, onOpen }: { template: Template; onOpen: (t: Template) => void }) {
+function TemplateCard({
+  template,
+  selected,
+  onOpen,
+  onToggleSelect,
+}: {
+  template: Template;
+  selected: boolean;
+  onOpen: (t: Template) => void;
+  onToggleSelect: (id: string) => void;
+}) {
   const chips = [...new Set(template.fields.map((f) => TYPE_LABEL[f.type] ?? f.type))].slice(0, 4);
   return (
-    <article className="template-card">
+    <article className={`template-card ${selected ? 'selected' : ''}`}>
+      <label className="card-check" title={selected ? '取消选择' : '选择此模板'}>
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={() => onToggleSelect(template.id)}
+          aria-label={`选择 ${template.name}`}
+        />
+      </label>
       <div className="card-top">
         <div className="doc-icon">
           <span>DOCX</span>
@@ -39,9 +62,6 @@ function TemplateCard({ template, onOpen }: { template: Template; onOpen: (t: Te
             {template.warnings.length ? `${template.warnings.length} 条警告` : '结构解析完成'}
           </p>
         </div>
-        <span className="icon-btn" aria-hidden="true">
-          <Icon name="more" size={16} />
-        </span>
       </div>
       <div className="chips">
         {chips.map((c) => (
@@ -59,7 +79,17 @@ function TemplateCard({ template, onOpen }: { template: Template; onOpen: (t: Te
   );
 }
 
-export function TemplatesPage({ templates, uploading, onOpen, onUpload }: Props) {
+export function TemplatesPage({
+  templates,
+  selectedIds,
+  uploading,
+  merging,
+  onOpen,
+  onUpload,
+  onToggleSelect,
+  onClearSelection,
+  onBatch,
+}: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
 
@@ -70,6 +100,8 @@ export function TemplatesPage({ templates, uploading, onOpen, onUpload }: Props)
     await onUpload([...files]);
     if (inputRef.current) inputRef.current.value = '';
   };
+
+  const selectedCount = selectedIds.length;
 
   return (
     <>
@@ -152,7 +184,7 @@ export function TemplatesPage({ templates, uploading, onOpen, onUpload }: Props)
           </span>
           <div className="dropzone-text">
             <strong>{uploading ? '正在解析模板…' : '拖拽 .docx 到这里，或点击选择'}</strong>
-            <p>支持多文件 · 单文件 ≤ 20 MB · 同名占位符自动复用</p>
+            <p>支持多文件 · 单文件 ≤ 20 MB · 勾选多个模板可一起填写</p>
           </div>
           <span className="kbd">.docx</span>
         </div>
@@ -165,12 +197,28 @@ export function TemplatesPage({ templates, uploading, onOpen, onUpload }: Props)
           onChange={(e) => void handleFiles(e.target.files)}
         />
 
-        <section className="library">
+        <section className={`library ${selectedCount >= 2 ? 'with-batch-bar' : ''}`}>
           <div className="section-head">
             <h2>
               模板库 <span className="count-pill">{templates.length}</span>
             </h2>
-            <span className="side">按最近上传排序</span>
+            <div className="section-tools">
+              {selectedCount > 0 && <span className="selection-hint">已选 {selectedCount} 个</span>}
+              {templates.length > 1 && (
+                <button
+                  className="link-btn"
+                  onClick={() => {
+                    if (selectedCount === templates.length) onClearSelection();
+                    else templates.forEach((t) => {
+                      if (!selectedIds.includes(t.id)) onToggleSelect(t.id);
+                    });
+                  }}
+                >
+                  {selectedCount === templates.length ? '取消全选' : '全选'}
+                </button>
+              )}
+              <span className="side">按最近上传排序</span>
+            </div>
           </div>
 
           {templates.length === 0 ? (
@@ -188,7 +236,13 @@ export function TemplatesPage({ templates, uploading, onOpen, onUpload }: Props)
           ) : (
             <div className="template-grid">
               {templates.map((t) => (
-                <TemplateCard key={t.id} template={t} onOpen={onOpen} />
+                <TemplateCard
+                  key={t.id}
+                  template={t}
+                  selected={selectedIds.includes(t.id)}
+                  onOpen={onOpen}
+                  onToggleSelect={onToggleSelect}
+                />
               ))}
             </div>
           )}
@@ -196,9 +250,25 @@ export function TemplatesPage({ templates, uploading, onOpen, onUpload }: Props)
 
         <p className="prototype-note">
           <Icon name="info" size={14} />
-          上传即解析；渲染走本地 API，文件不出机器。表格/图片字段渲染在 M6。
+          上传即解析；勾选 2 个及以上模板，可合并同名占位符、一次填写、批量下载 zip。
         </p>
       </main>
+
+      {selectedCount >= 2 && (
+        <div className="batch-bar" role="region" aria-label="批量填写">
+          <div className="batch-info">
+            <b>已选 {selectedCount} 个模板</b>
+            <span>同名字段自动合并，只填一次；生成后打包 zip</span>
+          </div>
+          <button className="btn btn-quiet" onClick={onClearSelection}>
+            清空
+          </button>
+          <button className="btn btn-primary" onClick={onBatch} disabled={merging}>
+            <Icon name={merging ? 'spinner' : 'sparkle'} size={16} className={merging ? 'spin' : ''} />
+            {merging ? '合并中…' : '一起填写'}
+          </button>
+        </div>
+      )}
     </>
   );
 }

@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react';
 import type { Field, Group, Layout, Template } from './types.ts';
 import { Icon, type IconName } from './icons.tsx';
 import { RichText } from './RichText.tsx';
-import { renderDocument } from './api.ts';
+import { renderDocuments } from './api.ts';
 
 interface Props {
   template: Template;
+  templateIds: string[];
   initialLayout: Layout;
   onBack: () => void;
   notify: (message: string) => void;
@@ -195,7 +196,7 @@ function FieldControl({
   );
 }
 
-export function FormPage({ template, initialLayout, onBack, notify }: Props) {
+export function FormPage({ template, templateIds, initialLayout, onBack, notify }: Props) {
   const [values, setValues] = useState<Record<string, unknown>>(() => initialValues(template.fields));
   const [layout, setLayout] = useState<Layout>(initialLayout);
   const [activeGroup, setActiveGroup] = useState<string | null>(null);
@@ -236,16 +237,19 @@ export function FormPage({ template, initialLayout, onBack, notify }: Props) {
 
     setSubmitting(true);
     try {
-      const blob = await renderDocument(template.id, values);
+      const blob = await renderDocuments(templateIds, values);
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${template.name.replace(/\.docx$/i, '')}_已填.docx`;
+      a.download =
+        templateIds.length > 1
+          ? `批量填写_${templateIds.length}个模板_已填.zip`
+          : `${template.name.replace(/\.docx$/i, '')}_已填.docx`;
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1500);
-      notify('已生成并开始下载');
+      notify(templateIds.length > 1 ? `已生成 ${templateIds.length} 份文档并打包下载` : '已生成并开始下载');
     } catch (err) {
       notify(err instanceof Error ? err.message : String(err));
     } finally {
@@ -323,11 +327,17 @@ export function FormPage({ template, initialLayout, onBack, notify }: Props) {
           <div>
             <div className="title-line">
               <h1>{template.name.replace(/\.docx$/i, '')}</h1>
-              <span className="badge">.docx</span>
+              {templateIds.length > 1 ? (
+                <span className="badge">{templateIds.length} 个模板</span>
+              ) : (
+                <span className="badge">.docx</span>
+              )}
               <span className="badge badge-soft">{template.fields.length} 个字段</span>
             </div>
             <p className="meta">
-              {template.placeholders} 处占位符 · 结构解析完成 · {template.warnings.length} 条警告
+              {templateIds.length > 1
+                ? `同名字段已合并 · 生成 ${templateIds.length} 份文档并打包 zip`
+                : `${template.placeholders} 处占位符 · 结构解析完成 · ${template.warnings.length} 条警告`}
             </p>
           </div>
           <div className="head-right">
@@ -354,7 +364,9 @@ export function FormPage({ template, initialLayout, onBack, notify }: Props) {
 
         <div className="prototype-banner">
           <Icon name="info" size={15} />
-          字段来自真实解析；富文本按受控子集回填（加粗/斜体/下划线/颜色/列表/链接）。
+          {templateIds.length > 1
+            ? `正在一起填写 ${templateIds.length} 个模板：同名字段只填一次，生成后打包为 zip。`
+            : '字段来自真实解析；富文本按受控子集回填（加粗/斜体/下划线/颜色/列表/链接）。'}
         </div>
 
         {layout === 'tab' ? (
