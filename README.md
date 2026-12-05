@@ -10,7 +10,7 @@
 > - ✅ 多模板：勾选 2 个及以上，同名字段合并、一次填写、批量 zip 下载
 > - ✅ REST API：上传模板、模板列表、schema 合并、单/批量渲染下载
 > - ✅ CLI：`lint` / `inspect` / `types` / `render`
-> - ⏳ 表格 / 图片字段渲染、多文档合并、OpenAPI、MCP、单文件分发
+> - ⏳ 表格 / 图片字段渲染、OpenAPI、MCP、单文件分发
 
 ![模板库](docs/screenshots/10-react-templates.png)
 
@@ -127,26 +127,42 @@ bun test          # 29 个用例：占位符、扫描、回填、页眉页脚、
 bun run typecheck
 ```
 
-浏览器端到端（Puppeteer）已验证：填表 → 生成 → 下载 docx，LibreOffice 打开正常。
+浏览器端到端（Puppeteer）已验证单模板与多模板两条链路；生成的 docx 用 LibreOffice 转 PDF 检查过版式。
+
+## 文档
+
+- [需求与设计](docs/requirements.md)
+- [架构说明](docs/architecture.md)
+- [HTTP API](docs/api.md)
+- [开发指南](docs/development.md)
+- [变更记录](docs/CHANGELOG.md)
+- 测试 docx 说明：[testdata/fixtures/README.md](testdata/fixtures/README.md)
 
 ## 目录
 
 ```text
 src/
-  placeholder.ts      占位符语法、类型词表、拼写纠正
-  docx/zip.ts         docx 解包/打包
-  docx/xml.ts         保留命名空间前缀的 XML DOM（xmldom）
-  docx/text.ts        段落文本与 run 区间
-  docx/scan.ts        正文/表格/页眉页脚扫描、字段聚合
-  docx/richtext.ts    HTML 子集 → OOXML
-  docx/render.ts      回填引擎
-  server.ts           REST API（Bun.serve）
-  cli.ts              CLI
-web/src/              React 界面
-test/                 Bun 测试
-testdata/fixtures/    真实 docx 样例 + 生成脚本
-docs/                 需求、设计、截图
+  core/                 纯领域逻辑（不依赖 React/Web）
+    placeholder.ts      占位符语法、类型词表、拼写纠正
+    merge.ts            多模板字段合并与冲突检测
+    docx/zip.ts         docx 解包/打包
+    docx/xml.ts         保留命名空间前缀的 XML DOM
+    docx/text.ts        段落文本与 run 区间
+    docx/scan.ts        正文/表格/页眉页脚扫描、字段聚合
+    docx/richtext.ts    HTML 子集 → OOXML
+    docx/render.ts      回填引擎
+  server.ts             REST API（Bun.serve）
+  cli.ts                CLI
+web/src/
+  components/           TemplatesPage / FormPage / RichText / icons
+  lib/                  API 客户端与前端类型
+  App.tsx               全局状态与路由
+test/                   Bun 测试
+testdata/fixtures/      已提交的 docx 样例（无 Python 依赖）
+docs/                   需求、架构、API、开发指南、截图
 ```
+
+> 仓库不需要 Python / venv：早期用于生成 fixture 的 Python 环境已移除，`.docx` 直接提交。
 
 ## 路线
 

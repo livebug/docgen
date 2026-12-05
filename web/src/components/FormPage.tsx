@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import type { Field, Group, Layout, Template } from './types.ts';
+import type { Field, Group, Layout, Template } from '../lib/types.ts';
 import { Icon, type IconName } from './icons.tsx';
 import { RichText } from './RichText.tsx';
-import { renderDocuments } from './api.ts';
+import { renderDocuments } from '../lib/api.ts';
 
 interface Props {
   template: Template;

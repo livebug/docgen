@@ -1,10 +1,10 @@
 #!/usr/bin/env bun
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
-import { renderDocx } from './docx/render.ts';
-import { scanDocx } from './docx/scan.ts';
-import { allTypes, normalizeKey } from './placeholder.ts';
-import type { Field, FieldType, ScanResult } from './types.ts';
+import { renderDocx } from './core/docx/render.ts';
+import { scanDocx } from './core/docx/scan.ts';
+import { allTypes, normalizeKey } from './core/placeholder.ts';
+import type { Field, FieldType, ScanResult } from './core/types.ts';
 
 const VERSION = '0.2.0-dev';
 

@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { mergeScans, mergeType } from '../src/merge.ts';
-import { scanDocx } from '../src/docx/scan.ts';
-import type { Field, FieldType, ScanResult } from '../src/types.ts';
+import { mergeScans, mergeType } from '../src/core/merge.ts';
+import { scanDocx } from '../src/core/docx/scan.ts';
+import type { Field, FieldType, ScanResult } from '../src/core/types.ts';
 
 const fixtureScan = (name: string) =>
   scanDocx(new Uint8Array(readFileSync(`testdata/fixtures/${name}`)), name);

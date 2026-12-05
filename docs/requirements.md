@@ -547,18 +547,18 @@ CLI 路径完全复用同一内核：`lint/ inspect → schema → render`。
 
 ```text
 src/
-  placeholder.ts        语法、类型词表、拼写纠正
-  docx/zip.ts           docx 解包/打包（fflate）
-  docx/xml.ts           保留命名空间前缀的 XML DOM（xmldom）
-  docx/text.ts          段落文本与 run 区间
-  docx/scan.ts          正文/表格/页眉页脚扫描、字段聚合
-  docx/richtext.ts      HTML 子集 → OOXML
-  docx/render.ts        回填引擎
+  core/                 纯领域逻辑
+    placeholder.ts      语法、类型词表、拼写纠正
+    merge.ts            多模板合并与冲突检测
+    docx/               解包、XML、扫描、富文本、回填
   server.ts             REST API（Bun.serve）
   cli.ts                lint / inspect / types / render
-web/src/                React 19 + Vite 前端
+web/src/
+  components/           TemplatesPage / FormPage / RichText
+  lib/                  API 客户端与前端类型
+  App.tsx               全局状态与路由
 test/                   Bun 测试
-testdata/fixtures/      真实 docx 样例 + 生成脚本
+testdata/fixtures/      已提交的 docx 样例（无 Python 依赖）
 ```
 
 ```

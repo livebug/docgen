@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { collectParagraphs } from '../src/docx/scan.ts';
-import { paragraphText } from '../src/docx/text.ts';
-import { openDocx } from '../src/docx/zip.ts';
-import { parseXml } from '../src/docx/xml.ts';
-import { renderDocx } from '../src/docx/render.ts';
-import { scanDocx } from '../src/docx/scan.ts';
+import { collectParagraphs } from '../src/core/docx/scan.ts';
+import { paragraphText } from '../src/core/docx/text.ts';
+import { openDocx } from '../src/core/docx/zip.ts';
+import { parseXml } from '../src/core/docx/xml.ts';
+import { renderDocx } from '../src/core/docx/render.ts';
+import { scanDocx } from '../src/core/docx/scan.ts';
 
 const fixture = (name: string) => new Uint8Array(readFileSync(`testdata/fixtures/${name}`));
 

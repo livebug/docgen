@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { listTemplates, mergeTemplates, uploadTemplates } from './api.ts';
-import type { Layout, MergeConflict, Template } from './types.ts';
-import { TemplatesPage } from './TemplatesPage.tsx';
-import { FormPage } from './FormPage.tsx';
-import { Icon } from './icons.tsx';
+import { listTemplates, mergeTemplates, uploadTemplates } from './lib/api.ts';
+import type { Layout, MergeConflict, Template } from './lib/types.ts';
+import { TemplatesPage } from './components/TemplatesPage.tsx';
+import { FormPage } from './components/FormPage.tsx';
+import { Icon } from './components/icons.tsx';
 
 export default function App() {
   const [templates, setTemplates] = useState<Template[]>([]);

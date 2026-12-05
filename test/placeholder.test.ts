@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { findPlaceholders, normalizeKey, parsePlaceholder, suggestType, lookupType } from '../src/placeholder.ts';
-import type { FieldType } from '../src/types.ts';
+import { findPlaceholders, normalizeKey, parsePlaceholder, suggestType, lookupType } from '../src/core/placeholder.ts';
+import type { FieldType } from '../src/core/types.ts';
 
 describe('parsePlaceholder', () => {
   const cases: Array<[string, string, FieldType, boolean, string[]]> = [

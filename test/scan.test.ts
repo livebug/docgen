@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { scanDocx } from '../src/docx/scan.ts';
+import { scanDocx } from '../src/core/docx/scan.ts';
 
 const fixture = (name: string) => new Uint8Array(readFileSync(`testdata/fixtures/${name}`));
 

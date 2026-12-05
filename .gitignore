@@ -3,10 +3,6 @@ node_modules/
 web/dist/
 dist/
 
-# 开发期 Python fixture 环境（不参与分发）
-.venv/
-__pycache__/
-
 # 本地运行数据
 data/
 tmp/

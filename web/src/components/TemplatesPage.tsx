@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { Template } from './types.ts';
+import type { Template } from '../lib/types.ts';
 import { Icon } from './icons.tsx';
 
 interface Props {

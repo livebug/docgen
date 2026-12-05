@@ -1,11 +1,11 @@
 #!/usr/bin/env bun
 import { randomUUID } from 'node:crypto';
 import { zipSync } from 'fflate';
-import { renderDocx } from './docx/render.ts';
-import { scanDocx } from './docx/scan.ts';
-import { mergeScans } from './merge.ts';
-import type { FieldType, ScanResult } from './types.ts';
-import { isEmptyValue, normalizeValueMap } from './values.ts';
+import { renderDocx } from './core/docx/render.ts';
+import { scanDocx } from './core/docx/scan.ts';
+import { mergeScans } from './core/merge.ts';
+import type { FieldType, ScanResult } from './core/types.ts';
+import { isEmptyValue, normalizeValueMap } from './core/values.ts';
 
 const PORT = Number(process.env.PORT ?? 8787);
 const MAX_FILE = 20 * 1024 * 1024;
