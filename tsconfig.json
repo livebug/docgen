@@ -7,11 +7,9 @@
     "skipLibCheck": true,
     "noEmit": true,
     "jsx": "react-jsx",
-    "esModuleInterop": true,
-    "resolveJsonModule": true,
     "allowImportingTsExtensions": true,
-    "types": ["bun", "vite/client"],
+    "types": ["vite/client"],
     "lib": ["ES2022", "DOM"]
   },
-  "include": ["src", "test", "scripts", "web/src", "vite.config.ts"]
+  "include": ["web/src", "vite.config.ts"]
 }

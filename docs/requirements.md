@@ -1,9 +1,9 @@
 # 本地 Word 模板填充工具 — 需求分析
 
-- 版本：v0.5
+- 版本：v0.6
 - 日期：2026-12-05
-- 状态：MVP + 离线单文件已落地；表格/图片字段与 OpenAPI 待做
-- 变更：v0.1 初稿 → v0.2 无前缀/中文/富文本/Tab/CLI → v0.3 Go 单文件 → v0.4 技术栈改为 TS 全栈（Bun + React + Vite）；富文本改为原生 HTML→OOXML（altChunk 实测被 LibreOffice 忽略）；Web/API/CLI 打通 → v0.5 离线单文件（Bun 运行时 + Web + API 内嵌）
+- 状态：Go 内核 + React 前端，CLI-first；v0.3.0 已发布
+- 变更：v0.1 初稿 → v0.2 无前缀/中文/富文本/Tab/CLI → v0.3 Go 原型 → v0.4 TS 全栈 → v0.5 TS 离线单文件 → v0.6 迁回 Go 内核（6.8 MB 单文件）、CLI-first、取消 MCP
 
 ---
 
@@ -185,7 +185,7 @@
 - 每个模板/批次都能输出 **JSON Schema（2020-12）** 描述 values，含 `required`、`format`、`enum`、示例值。
 - 错误带 JSON Pointer；渲染支持 `Idempotency-Key`；输出文件名确定。
 - 提供 `llms.txt`（或 `docs/ai.md`）说明"三步调用"与常见坑。
-- P2：内置 MCP Server（`docgen mcp`），暴露 `list_templates` / `get_schema` / `render` 三个工具。
+- 不做 MCP：AI Agent 直接调用 CLI（`--json`）即可；减少一层协议/进程。
 
 ### FR-15 可移植性（P0）
 
@@ -485,7 +485,7 @@ docgen selfcheck [--json]
 
 - 稳定错误码、JSON Pointer、确定性文件命名，便于 Agent 自纠。
 - `GET /api/capabilities` 同时返回 `types`、`limits`、`endpoints`、`quickstart`。
-- P2：`docgen mcp` 内置 MCP Server，工具 `list_templates` / `get_schema` / `render`；再提供 OpenAI function schema 文件。
+- CLI 为主：`docgen schema` 输出 JSON Schema，`docgen render` 接收 values；不引入 MCP。
 
 ---
 
@@ -546,19 +546,18 @@ CLI 路径完全复用同一内核：`lint/ inspect → schema → render`。
 ### 13.1 分层（一个内核，三个入口）
 
 ```text
-src/
-  core/                 纯领域逻辑
-    placeholder.ts      语法、类型词表、拼写纠正
-    merge.ts            多模板合并与冲突检测
-    docx/               解包、XML、扫描、富文本、回填
-  server.ts             REST API（Bun.serve）
-  cli.ts                lint / inspect / types / render
-web/src/
-  components/           TemplatesPage / FormPage / RichText
-  lib/                  API 客户端与前端类型
-  App.tsx               全局状态与路由
-test/                   Bun 测试
-testdata/fixtures/      已提交的 docx 样例（无 Python 依赖）
+cmd/docgen/             入口：help / serve / CLI
+internal/
+  placeholder/          语法、类型词表、拼写纠正
+  ooxml/                docx zip、XML DOM、重新打包
+  docx/                 扫描、段落/run、富文本、回填
+  merge/                多模板合并
+  schema/               values JSON Schema
+  cli/                  lint / inspect / schema / render
+  server/               REST API + 内嵌 Web
+  format/               日期/数字格式化
+web/src/                React 19 + Vite（components / lib）
+testdata/fixtures/      已提交的 docx 样例
 ```
 
 ```
@@ -571,27 +570,27 @@ CLI ───►│          │
         后续：data/（JSON 索引 + 文件）
 ```
 
-### 13.2 技术栈（已定，v0.4 调整）
+### 13.2 技术栈（已定，v0.6 调整）
 
-**TypeScript 全栈：Bun + React 19 + Vite**，core 不依赖框架，浏览器/服务端可复用。
+**Go 1.24 内核 + React 19 + TypeScript 前端**；CLI-first，不做 MCP。
 
 理由（按优先级）：
 
-1. **一套语言**：解析、渲染、API、CLI、Web 全部 TS，字段模型/类型/校验规则共享，AI 对接与二次开发成本低。
-2. **内网分发**：`bun build --compile` 单文件，目标机零运行时安装；实测 Linux 105 MB、Windows 111 MB（空壳），跨平台可编译。
-3. **core 同构**：同一次解析结果直接驱动表单与回填；后续可在浏览器本地生成 docx。
-4. **生态可控**：`fflate` 处理 zip、`@xmldom/xmldom` 保留命名空间前缀、`node-html-parser` 解析富文本，依赖数量少且都可打包进单文件。
+1. **离线分发**：Go 单文件 6.8–6.9 MB，内嵌 Web/API，目标机零运行时；Bun 方案为 105–111 MB。
+2. **内存/启动**：Go 服务约 16 MB、CLI 约 11 MB、启动 2–5 ms；Bun 服务 49–79 MB、CLI 47–77 MB、启动 66–83 ms。
+3. **AI 调用**：CLI + JSON 是 AI Agent 最直接的接口；单文件小、启动快，适合反复调用。
+4. **前端体验**：React/TS 只负责浏览器界面，Vite 构建后 `go:embed` 进二进制；前端不占服务端内存。
 
-取舍：单文件比 Go 方案（3.6 MB）大；构建期需要 npm 依赖，但运行期无外部依赖。
+取舍：core 从 TS 迁回 Go 需要一次性成本（约 3–5 天）；之后维护简单、分发极轻。
 
 **富文本方案（实测结论）**：不采用 `w:altChunk`。HTML 部件 + altChunk 在 LibreOffice 25.2 转 PDF 时整段内容消失，且只能块级、仅 Word 兼容；改用受控子集的原生 HTML→OOXML（段落、粗/斜/下划线/删除线、颜色、列表、链接），保证 WPS/LibreOffice 与后续 AI 处理可见。
 
 ### 13.3 可移植落点
 
-- 开发期：API（Bun.serve，8787）+ Web（Vite，5173，代理 `/api`）。
-- 生产：Vite 产物内联为单 HTML，API 在 8787 同时托管 UI；`bun build --compile` 把 Bun 运行时 + Web + API 打成单文件。
+- 开发期：Go 服务（8787）+ Vite（5173，代理 `/api`）；`web/dist` 提交并由 `go:embed` 嵌入。
+- 生产：`make release` 产出 Linux/Windows 单文件，Web/API 内嵌，默认 `127.0.0.1:8787`。
 - 无系统依赖：不调用 LibreOffice/Word；图片后续只处理 PNG/JPEG/GIF。
-- 版本可查：`bun run cli version --json`；`/api/health` 同步。
+- 版本可查：`docgen version --json`；`/api/health` 同步。
 - 发行物：`dist/docgen-<version>-linux-x64` / `docgen-<version>-windows-x64.exe` + SHA256SUMS。
 
 ---
@@ -604,17 +603,18 @@ CLI ───►│          │
 2. 类型识别靠类型词表；字段名允许含冒号。
 3. "复杂段落"实现为**富文本**（加粗/列表/链接等）；`段落`保留为多行纯文本。
 4. Tab 布局：大字段（段落/富文本/列表/表格/图片）各自占 Tab，小控件集中一页；分组可自定义。
-5. 需要 Web + REST + CLI 三入口；API 面向 AI 优化；整体可移植、可分发包。
-6. 技术栈：**TypeScript 全栈**（Bun + React + Vite）；Web/API/CLI 共用 TS core；分发目标 Bun 单文件。
+5. **CLI 是 AI 主入口**，Web 给人用，REST 给系统集成；**不做 MCP**（Agent 直接跑 shell 更简单）。
+6. 技术栈：**Go 内核 + React/TS 前端**；`go:embed` 内嵌 Web；单文件 6.8–6.9 MB，目标机零运行时。
 7. 测试 fixture 已生成：`basic.docx` / `advanced.docx`（含拆分 run、表格、列表、图片、页眉页脚、重复字段、拼写错误、空占位符）。
 8. 富文本：**原生 HTML→OOXML**；altChunk 仅记录为 Word-only 实验，不进入主链路。
 9. MVP 已落地：React Web 填写、API 渲染下载、CLI 渲染；LibreOffice 与浏览器端到端验证通过。
+10. CLI：无参数打印 help；`serve` 启动服务；`lint/inspect/schema/render/version`。
 
 ### 14.2 待确认
 
 1. **真实模板**：fixture 之外，能否提供 1~2 份真实业务 docx？（合并单元格、文本框、内容控件只有真文档能暴露）
 2. **表格 / 图片字段**：优先哪个？（M6 计划先表格后图片）
-3. **AI 接入形态**：REST + JSON Schema + llms.txt 够用，还是要内置 MCP Server？
+3. **AI 接入形态**：已确定 CLI + JSON Schema，不做 MCP；是否还需要 HTTP OpenAPI？
 4. **鉴权**：只本机免鉴权即可，还是要预留 Token/局域网访问？
 5. **摘要**：保持多行纯文本，还是也升级为富文本？
 
@@ -624,15 +624,15 @@ CLI ───►│          │
 
 | 阶段 | 内容 | 验收 |
 |---|---|---|
-| M0 ✅ | 冻结需求、技术栈、测试 docx | 本文件 v0.4 + fixtures（2026-12-05） |
-| M1 ✅ | TS core：解析器 + `lint/inspect` + 单测 | 19 个用例通过；跨 run/表格/页眉页脚正确 |
-| M2 ✅ | 回填：字符串/段落/日期/数字 + 富文本 | CLI 渲染通过；LibreOffice 打开版式正确 |
+| M0 ✅ | 冻结需求、技术栈、测试 docx | 本文件 v0.6 + fixtures（2026-12-05） |
+| M1 ✅ | Go core：解析器 + `lint/inspect/schema` + 单测 | Go 测试通过；跨 run/表格/页眉页脚正确 |
+| M2 ✅ | 回填：字符串/段落/日期/数字 + 富文本 | Go CLI 渲染通过；LibreOffice 打开版式正确 |
 | M3 ✅ | Web：上传、模板库、Tab/长表单、生成下载 | React MVP + 浏览器 E2E 通过 |
 | M4 ◐ | Tab 自动分组已做；拖拽/改名/合并待做 | 自动规则验收通过 |
 | M5 ✅ | 多文档合并 + 批量 zip | 两份同名字段模板复用、下载 zip，浏览器 E2E 通过 |
 | M6 ◐ | 富文本/列表已做；表格/图片/标题待完善 | 富文本 fixture 通过 |
-| M7 ◐ | REST 上传/列表/渲染已做；OpenAPI/Schema/MCP 待做 | curl 走通 |
-| M8 ✅ | 单文件打包/移植/安全/文档 | Linux/Windows 单文件编译；API+Web 内嵌；无 Bun 环境验证通过 |
+| M7 ◐ | REST 上传/列表/渲染已做；OpenAPI/持久化/鉴权待做 | curl 走通 |
+| M8 ✅ | 单文件打包/移植/安全/文档 | Go 单文件 6.8/6.9 MB；API+Web 内嵌；无 Go/Bun 环境验证通过 |
 
 ---
 
@@ -650,16 +650,16 @@ CLI ───►│          │
 
 ---
 
-## 17. 实现进度（2026-12-05，TS 版）
+## 17. 实现进度（2026-12-05，Go 版 v0.3.0）
 
 - ✅ 占位符语法：无前缀、中文、全/半角冒号、可选类型、字段名含冒号消歧、拼写纠正。
-- ✅ docx 扫描：fflate 解包、xmldom 保留前缀、正文/表格/页眉/页脚/脚注、run 拆分、章节识别。
+- ✅ docx 扫描：Go archive/zip、保留前缀 XML DOM、正文/表格/页眉/页脚/脚注、run 拆分、章节识别。
 - ✅ 字段聚合：同名去重、类型升级/冲突告警、锚点（段落/表格路径/上下文/章节）。
-- ✅ 回填：字符串/日期/数字/段落（多行）/富文本（粗斜下划线、颜色、列表、链接视觉）；页眉页脚回填。
-- ✅ CLI：`lint` / `inspect` / `types` / `render`，`--json`、稳定退出码。
-- ✅ REST：`POST /api/templates`、`GET /api/templates`、`POST /api/renders`、健康检查。
-- ✅ Web（React + TS）：上传、模板库、书签 Tab/长表单切换、富文本工具栏、生成下载。
-- ✅ 多模板：卡片勾选、`POST /api/schemas/merge` 合并 schema、同名字段复用、批量渲染 zip。
-- ✅ 离线单文件：Vite 产物内联、Bun compile 打包；无 Bun 的 clean env 下启动、上传、渲染、下载验证通过。
-- ✅ 验证：29 个单测；Puppeteer 浏览器 E2E（单模板 + 多模板）；LibreOffice 转 PDF 版式检查。
-- ⏳ 下一步：M4 自定义布局、M6 表格/图片字段、M7 OpenAPI/Schema/MCP、M8 单文件打包。
+- ✅ 回填：字符串/日期/数字/段落/富文本（粗斜下划线、颜色、列表、链接视觉）；页眉页脚。
+- ✅ 多模板：同名字段合并、类型提升/冲突、批量 zip。
+- ✅ CLI：`lint` / `inspect` / `schema` / `render` / `serve` / `version`；无参数 help；`--json`、stdin、`--dry-run`、稳定退出码。
+- ✅ REST：上传/列表/详情/删除、schema 合并、单/批量渲染、健康检查。
+- ✅ Web：React + TS，上传、模板库、书签 Tab/长表单、富文本、多选批量、下载。
+- ✅ 离线单文件：Vite dist 用 go:embed 内嵌；Linux 6.8 MB / Windows 6.9 MB；无 Go/Bun 环境验证通过。
+- ✅ 验证：Go 测试（解析/回填/富文本/合并/页眉页脚）；Puppeteer 浏览器 E2E；LibreOffice 转 PDF。
+- ⏳ 下一步：M6 表格/图片字段、M7 OpenAPI/持久化/鉴权。

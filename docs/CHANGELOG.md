@@ -1,19 +1,29 @@
 # 变更记录
 
-## 0.2.1 — 2026-12-05
+## 0.3.0 — 2026-12-05
+
+### 重大变更
+
+- 内核从 TypeScript/Bun 迁回 **Go**，保留 React/TS 前端
+- CLI-first：无参数打印 help，`serve` 启动 Web/API；**取消 MCP**
+- 单文件 Linux 6.8 MB / Windows 6.9 MB（原 Bun 版 105–111 MB）
+- 服务内存约 16 MB（原 49–79 MB），CLI 约 11 MB（原 47–77 MB）
 
 ### 新增
 
-- 离线单文件发行：Bun 运行时 + Web + API 打进一个可执行文件
-- `scripts/build-web.ts`：Vite 产物内联为单 HTML，写入 `src/generated/web-assets.ts`
-- `scripts/build-release.ts`：Linux / Windows 交叉编译 + SHA256SUMS
-- API 在 8787 直接托管内嵌 UI；单端口即可使用
-- 版本号集中到 `src/version.ts`
+- `docgen schema --template ...` 输出 values JSON Schema
+- `render --values -` 从 stdin 读；`--dry-run` 只校验
+- 多模板 `--template` 重复 + 批量 zip
+- `serve --port`；`go:embed` 内嵌 Web
+- Go 单元测试：解析/回填/富文本/合并/页眉页脚
+- Makefile：`make build/test/release`
 
-### 验证
+### 移除
 
-- 在无 Bun/Node 的 `env -i` 环境启动 Linux 单文件，完成 UI 访问、上传、渲染、下载
-- Windows 二进制交叉编译通过（未在 Windows 实机启动）
+- Bun 作为运行/分发依赖
+- `bun build --compile` 单文件方案
+- `docs/releases/v0.2.1.md`（未发布的 draft）
+- TS 后端代码（保留在 `ts-mvp` 分支）
 
 ## 0.2.0 — 2026-12-05
 

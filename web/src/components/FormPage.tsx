@@ -306,7 +306,7 @@ export function FormPage({ template, templateIds, initialLayout, onBack, notify 
           </span>
         </nav>
         <div className="appbar-right">
-          <span className="pill">TS + React</span>
+          <span className="pill">Go + React</span>
           <span className="status">
             <i />
             本地运行

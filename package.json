@@ -1,37 +1,23 @@
 {
-  "name": "docgen",
-  "version": "0.2.1",
-  "description": "本地优先的 Word 模板填充工具：占位符解析、表单、回填、批量导出",
+  "name": "docgen-web",
+  "version": "0.3.0",
   "private": true,
-  "license": "UNLICENSED",
   "type": "module",
-  "packageManager": "bun@1.4.5",
-  "engines": {
-    "bun": ">=1.4.0"
-  },
   "scripts": {
-    "dev:api": "bun run src/server.ts",
     "dev:web": "vite",
-    "build:web": "bun run scripts/build-web.ts",
-    "test": "bun test",
-    "typecheck": "tsc --noEmit",
-    "check": "bun run typecheck && bun test",
-    "cli": "bun run src/cli.ts",
-    "build:release": "bun run scripts/build-release.ts"
+    "build:web": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.1"
-  },
-  "dependencies": {
-    "@xmldom/xmldom": "^0.9.12",
-    "fflate": "^0.8.3",
-    "node-html-parser": "^9.0.10",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
   }
 }

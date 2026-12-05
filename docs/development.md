@@ -2,80 +2,112 @@
 
 ## 环境
 
-- **Bun ≥ 1.4**（运行、测试、打包）
-- 浏览器：Chrome / Edge 最新两个大版本
+- **Go ≥ 1.24**（内核、CLI、服务、打包）
+- **Node ≥ 20 + npm**（只用于构建 React 前端）
 - 可选：LibreOffice（人工检查生成的 docx 版式）
-- **不需要 Python / venv**：测试 docx 已提交在 `testdata/fixtures/`，仓库里没有 Python 代码
+- **不需要 Python / Bun / venv**
 
 ## 安装与启动
 
 ```bash
-bun install
+npm ci                 # 只装前端构建依赖
+npm run build:web      # 生成 web/dist，go:embed 需要它
+make build             # -> dist/docgen
 
-# 终端 1：API（127.0.0.1:8787）
-bun run dev:api
-
-# 终端 2：Web（127.0.0.1:5173，Vite 代理 /api 到 8787）
-bun run dev:web
+./dist/docgen serve --port 8787
+# 打开 http://127.0.0.1:8787
 ```
 
-打开 <http://127.0.0.1:5173>。
+前端热更新（可选）：
 
-## 常用脚本
+```bash
+# 终端 1
+go run ./cmd/docgen serve --port 8787
+
+# 终端 2（Vite 5173，代理 /api 到 8787）
+npm run dev:web
+```
+
+## 常用命令
 
 | 命令 | 作用 |
 |---|---|
-| `bun run dev:api` | 启动 REST API |
-| `bun run dev:web` | 启动 Vite 开发服务器 |
-| `bun run build:web` | 构建 Web 静态资源到 `web/dist` |
-| `bun test` | 运行 29 个单测 |
-| `bun run typecheck` | `tsc --noEmit` |
-| `bun run cli -- lint <file>` | CLI 检查模板 |
-| `bun run cli -- render --template <docx> --values <json> --out <docx>` | CLI 渲染 |
-
-> `bun run cli --` 后面的参数会透传给 CLI。
+| `make build` | 构建 Web + 当前平台二进制 |
+| `make release` | 构建 Linux/Windows 单文件 + SHA256SUMS |
+| `make test` | `go test ./...` |
+| `make vet` | `go vet ./...` |
+| `npm run typecheck` | 前端 TS 检查 |
+| `npm run build:web` | Vite 构建到 `web/dist` |
+| `./dist/docgen` | 无参数：help |
+| `./dist/docgen serve` | Web + API |
 
 ## 目录约定
 
 ```text
-src/core/        纯 TS 领域逻辑，禁止 import React/Web/CLI
-src/server.ts    HTTP 层，只做参数校验与编排
-src/cli.ts       CLI 层，复用 core
-web/src/         React；lib/ 放 API 与类型，components/ 放组件
-test/            Bun 测试；fixture 路径相对仓库根
-docs/            需求、架构、API、开发文档
+cmd/docgen/        只做 CLI/serve 分发
+internal/*         领域逻辑；不 import React，不依赖 HTTP
+web/src/           React；lib/ 放 API/类型，components/ 放组件
+web/dist/          构建产物，提交到仓库供 go:embed
+testdata/fixtures/ 已提交的 docx，测试直接用
+docs/              需求、架构、API、开发、变更、release notes
 ```
 
-新增字段类型时，按 `docs/architecture.md` 的“扩展指南”改 5 个位置，并补测试。
+新增字段类型时，改：
+
+1. `internal/placeholder/types.go`（类型、别名、控件）
+2. `internal/docx/render.go` / `richtext.go`（值渲染）
+3. `web/src/components/FormPage.tsx`（表单控件）
+4. `internal/schema/schema.go`（JSON Schema）
+5. `test/` 或 `internal/**/*_test.go`
+
+## CLI 契约
+
+```bash
+docgen lint <file.docx> --json
+docgen schema --template <file.docx> --json
+docgen render --template <file.docx> --values values.json|- --out out.docx --json
+docgen render --template a.docx --template b.docx --values values.json --out batch.zip --json
+docgen render ... --dry-run
+docgen serve [--port 8787]
+docgen version|help --json
+```
+
+- stdout 只输出 JSON；日志 stderr；
+- 错误也输出 JSON `{ ok:false, code, message, details }`；
+- 退出码：0 成功 / 2 参数 / 3 校验 / 4 解析 / 5 IO；
+- 不弹交互、不自动开浏览器。
 
 ## 测试
 
 ```bash
-bun test
-bun run typecheck
-bun run build:web
+go test ./...
+go vet ./...
+npm run typecheck
+npm run build:web
 ```
 
-当前覆盖：
+覆盖：
 
-- 占位符语法、类型判定、拼写纠正、空占位符
-- 跨 run、表格路径、页眉页脚、章节归属
-- 回填：字符串/日期/段落/富文本（粗斜下划线、颜色、列表）
-- 多模板 schema 合并：去重、类型提升、冲突检测
+- 占位符语法、拼写纠正、空占位符
+- 跨 run、表格路径、页眉页脚
+- 回填：字符串/日期/段落/富文本（颜色、列表）
+- 多模板合并、类型提升、冲突检测
 
-### 人工验证生成的 docx
+人工检查：
 
 ```bash
+./dist/docgen render --template testdata/fixtures/basic.docx \
+  --values /tmp/values.json --out /tmp/filled.docx
 soffice --headless --convert-to pdf --outdir /tmp/check /tmp/filled.docx
 pdftotext /tmp/check/filled.pdf - | head -40
 ```
 
-重点看：值是否落在正确位置、原字体/标题/表格/页眉是否保留、富文本的加粗/列表是否还在、Word 打开是否报“内容有问题”。
+重点：值位置、原字体/标题/表格/页眉、富文本加粗/列表、Word 打开不报损坏。
 
-## 离线构建与发布
+## 发布
 
 ```bash
-bun run build:release
+make release
 ```
 
 产物：
@@ -86,28 +118,18 @@ dist/docgen-<version>-windows-x64.exe
 dist/SHA256SUMS.txt
 ```
 
-构建流程：
-
-1. `scripts/build-web.ts`：跑 Vite，把 JS/CSS 内联成单个 HTML，写入 `src/generated/web-assets.ts`；
-2. `scripts/build-release.ts`：`bun build --compile` 分别编译 Linux/Windows，Bun 运行时 + Web + API 全部打进单文件；
-3. 生成 SHA256SUMS。
-
-说明：
-
-- `src/generated/web-assets.ts` **已提交**，所以 `bun run dev:api` 无需先构建也能服务 UI；改完前端后要重新 `bun run build:web`。
-- API 在 `8787` 直接托管内嵌 UI；Vite `5173` 只用于开发热更新。
-- 目标机不需要 Bun/Node/Python，也不需要 `web/dist`。
-- Linux 二进制已在无 Bun 的 `env -i` 环境验证；Windows 为交叉编译，尚未实机启动验证。
-- 仍待补：持久化、鉴权、日志、崩溃恢复。
+- 版本号在 `internal/version/version.go`，`Makefile` 自动读取；
+- Windows 为交叉编译，需在 Windows 实机冒烟；
+- 前端有改动时先 `npm run build:web`，并把 `web/dist` 一起提交。
 
 ## 常见问题
 
-**端口被占用**：`PORT=8788 bun run dev:api`，同时改 `vite.config.ts` 的 proxy。
+**端口被占用**：`docgen serve --port 8788`。
 
-**刷新后模板没了**：API 是内存存储，重启进程即清空；重新上传即可。持久化见 M8。
+**刷新后模板没了**：服务是内存存储，重启即清空；持久化在 M7。
 
-**Web 报“无法连接本地 API”**：确认 8787 已启动；Vite 的 `/api` 代理指向 8787。
+**Web 修改没生效**：`go:embed` 在编译时打包，改完前端要 `npm run build:web` 并重新 `make build`。
 
-**Linux 解压 zip 文件名乱码**：ZIP 已设置 UTF-8 标志位（`0x800`），Windows/7-Zip/Python 正常；旧版 Info-ZIP 可能按本地编码显示，内容不受影响。
+**Linux 解压 zip 文件名乱码**：Go 写入 UTF-8 标志位（`0x808`），Windows/7-Zip/Python 正常；旧版 Info-ZIP 可能按本地编码显示，内容不受影响。
 
-**富文本粘贴后样式丢失**：只支持受控子集（段落、粗/斜/下划线/删除线、颜色、列表、链接视觉）。表格/图片会忽略，后续在 M6 补。
+**Windows 双击没反应**：无参数默认打印 help（对 AI 安全），请用 `docgen.exe serve` 或创建快捷方式并附加 `serve`。

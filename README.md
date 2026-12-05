@@ -1,154 +1,170 @@
 # docgen
 
-本地优先的 Word 模板填充工具：上传带 `{{字段名}}` / `{{字段名：类型}}` 占位符的 `.docx`，自动解析字段、生成表单，填写后回填并下载；同一套 TS 内核提供 **Web / HTTP API / CLI** 三种入口。
+本地优先的 Word 模板填充工具：上传/指定带 `{{字段名}}` / `{{字段名：类型}}` 占位符的 `.docx`，自动解析字段、生成表单，填写后无损回填。
 
-> 当前状态（2026-12-05）：**可用的 MVP**
->
-> - ✅ 占位符解析、字段聚合、同名去重、跨 run 识别
-> - ✅ 回填：字符串 / 日期 / 数字 / 段落 / 富文本（加粗、斜体、下划线、颜色、列表、链接）
-> - ✅ React + TypeScript Web：上传、模板库、书签 Tab / 单页长表单、富文本编辑、生成下载
-> - ✅ 多模板：勾选 2 个及以上，同名字段合并、一次填写、批量 zip 下载
-> - ✅ REST API：上传模板、模板列表、schema 合并、单/批量渲染下载
-> - ✅ CLI：`lint` / `inspect` / `types` / `render`
-> - ✅ 离线单文件：Bun 编译，内嵌 Web + API，目标机无需 Bun/Node/Python
-> - ⏳ 表格 / 图片字段渲染、OpenAPI、MCP
+**CLI-first**：AI/脚本用 CLI + JSON；人用 Web；系统集成用 HTTP API。  
+**Go 内核 + React 前端**：一个 6.8 MB 的单文件，内嵌运行时、Web 和 API，目标机不需要 Go / Node / Bun / Python。
+
+## 状态（v0.3.0）
+
+- ✅ 占位符解析：中文、无前缀、跨 run、表格路径、页眉页脚、同名去重、拼写纠正
+- ✅ 回填：字符串 / 日期 / 数字 / 多行段落 / 富文本（粗、斜、下划线、删除线、颜色、列表、链接）
+- ✅ 多模板：同名字段合并、一次填写、批量 zip
+- ✅ CLI：`lint` / `inspect` / `schema` / `render` / `serve` / `version`
+- ✅ REST：上传、列表、schema 合并、单/批量渲染
+- ✅ 单文件离线分发：Linux 6.8 MB / Windows 6.9 MB，内嵌 Web + API
+- ⏳ 表格/图片字段、持久化、OpenAPI（M6/M7）
 
 ![模板库](docs/screenshots/10-react-templates.png)
 
 ![书签 Tab 表单](docs/screenshots/11-react-form.png)
 
-![勾选多个模板一起填写](docs/screenshots/14-batch-select.png)
+![批量填写](docs/screenshots/15-batch-form.png)
 
-![批量填写：同名字段只填一次](docs/screenshots/15-batch-form.png)
+![生成的 Word（LibreOffice 验证）](docs/screenshots/13-render-result.png)
 
-![生成的 Word（LibreOffice 打开验证）](docs/screenshots/13-render-result.png)
+## 为什么用 Go
 
-## 技术栈
+同一台机器实测（完整应用）：
 
-- **TypeScript 全栈**：Bun + React 19 + Vite
-- core 无框架依赖：`fflate`（zip）+ `@xmldom/xmldom`（保留命名空间的 XML DOM）+ `node-html-parser`（富文本）
-- 前端复用同一份字段模型，表单值直接提交给本地 API
-- 离线分发：`bun build --compile` 单文件（Linux ~105 MB、Windows ~111 MB），内嵌 Bun 运行时与 Web，目标机零安装
-
-### 关于富文本：为什么不用 altChunk
-
-试过把富文本存成 HTML 部件、用 OOXML `w:altChunk` 让 Word 自己转换：
-
-- Word 支持，但 **LibreOffice 25.2 转 PDF 时整段内容消失**（实测），WPS 大概率也不认；
-- 只能放块级位置，行内占位符会被打断；
-- 未来 AI/服务端用 LibreOffice 转 PDF 或抽文本时，内容不可见。
-
-因此采用**受控子集的原生 HTML → OOXML 转换**：段落、加粗/斜体/下划线/删除线、颜色、列表、链接（视觉）、图片字段后续单独做。这样 Word / WPS / LibreOffice 都能正确显示。
-
-## 快速开始
-
-```bash
-# 1. 安装依赖（需要 Bun 1.4+）
-bun install
-
-# 2. 启动本地 API（127.0.0.1:8787）
-bun run dev:api
-
-# 3. 另开终端，启动 Web（127.0.0.1:5173，已代理 /api）
-bun run dev:web
-```
-
-打开 <http://127.0.0.1:5173>，拖入 `testdata/fixtures/basic.docx` 即可看到表单。
-
-## 离线内网使用
-
-Release 提供单文件可执行程序，**目标机不需要 Bun / Node / Python**，也不需要 `web/dist`：
-
-| 平台 | 文件 | 启动 |
+| | TS + Bun 单文件 | Go 单文件 |
 |---|---|---|
-| Windows x64 | `docgen-0.2.1-windows-x64.exe` | 双击 |
-| Linux x64 | `docgen-0.2.1-linux-x64` | `chmod +x && ./...` |
+| 体积 | 105–111 MB | **6.8–6.9 MB** |
+| CLI 启动 | 66–83 ms | **约 2–5 ms** |
+| CLI 峰值内存 | 47–77 MB | **约 11 MB** |
+| 服务常驻 | 49–79 MB | **约 16 MB** |
 
-打开 <http://127.0.0.1:8787> 即 Web 界面；API 同端口。换端口用 `PORT=9000 ./docgen-...`。
+Bun 编译只能解决“目标机没 Bun”，解决不了体积和内存；Go 方案更适合内网/AI 高频调用。
 
-自行构建：
+## 快速开始（源码）
 
-```bash
-bun run build:release
-# dist/docgen-<version>-linux-x64
-# dist/docgen-<version>-windows-x64.exe
-# dist/SHA256SUMS.txt
-```
-
-> 生产构建：`bun run build:web` 会把 Vite 产物内联成单 HTML；`bun run build:release` 生成离线单文件。
-
-## CLI
+构建只需要 Go 1.24+ 和 Node 20+（Node 只用于构建前端，运行不需要）：
 
 ```bash
-# 检查模板：字段、类型、警告
-bun run cli lint testdata/fixtures/basic.docx
+npm ci
+npm run build:web
+make build          # -> dist/docgen
 
-# 机器可读
-bun run cli lint --json testdata/fixtures/basic.docx
-
-# 查看字段锚点
-bun run cli inspect testdata/fixtures/advanced.docx
-
-# 类型词表
-bun run cli types --json
-
-# 渲染
-bun run cli render \
-  --template testdata/fixtures/basic.docx \
-  --values /tmp/values.json \
-  --out /tmp/filled.docx
+./dist/docgen            # 打印 help
+./dist/docgen serve      # Web + API: http://127.0.0.1:8787
 ```
 
-`values.json` 示例：
+Windows：
 
-```json
-{
-  "任务单号": "TASK-2026-001",
-  "日期": "2026-12-05",
-  "创建人": "张三",
-  "背景": "<p>为提升交付效率，<b>启动</b>本工具建设。</p><ul><li>模板自动解析</li></ul>",
-  "摘要": "第一段。\n第二段。"
-}
+```powershell
+.\dist\docgen.exe            # help
+.\dist\docgen.exe serve      # Web + API
 ```
+
+> 无参数默认打印 help（对 AI 更安全），`serve` 才启动服务。
+
+## CLI（AI 主入口）
+
+```bash
+# 1. 看字段
+docgen lint template.docx --json
+
+# 2. 拿 values 的 JSON Schema
+docgen schema --template template.docx --json
+
+# 3. 渲染（values 从文件或 stdin）
+docgen render --template template.docx \
+              --values values.json --out filled.docx --json
+
+# 批量：--template 可重复，输出 zip
+docgen render --template a.docx --template b.docx \
+              --values values.json --out batch.zip --json
+
+# 只校验 / 从 stdin 读
+docgen render --template a.docx --values - --dry-run
+```
+
+约定：
+
+- stdout 只输出 JSON；日志走 stderr；
+- 错误也是 JSON：`{ ok:false, code, message, details }`；
+- 退出码：`0` 成功、`2` 参数、`3` 校验/冲突、`4` 解析、`5` IO；
+- 只吃文件路径，不依赖模板库/数据库。
+
+## Web
+
+```bash
+docgen serve --port 8787
+```
+
+打开 <http://127.0.0.1:8787>。支持：
+
+- 拖拽上传多个 `.docx`；
+- 书签 Tab / 单页长表单切换；
+- 富文本工具栏；
+- 勾选多个模板 → 同名字段合并 → 一次填写 → zip 下载。
 
 ## API
 
 ```bash
-# 上传模板
-curl -X POST http://127.0.0.1:8787/api/templates \
-  -F "files=@testdata/fixtures/basic.docx"
+# 上传
+curl -X POST http://127.0.0.1:8787/api/templates -F "files=@template.docx"
 
-# 模板列表
-curl http://127.0.0.1:8787/api/templates
-
-# 合并多个模板的字段模型（同名字段去重 + 类型冲突检测）
+# 合并 schema
 curl -X POST http://127.0.0.1:8787/api/schemas/merge \
   -H 'Content-Type: application/json' \
   -d '{"templateIds":["<id1>","<id2>"]}'
 
-# 渲染（templateId 来自上传响应）
+# 渲染（单模板返回 docx；多模板返回 zip）
 curl -X POST http://127.0.0.1:8787/api/renders \
   -H 'Content-Type: application/json' \
-  -d '{"templateId":"<id>","values":{"任务单号":"T1","日期":"2026-12-05","创建人":"张三","背景":"<p>富文本</p>","摘要":"摘要"}}' \
-  -o filled.docx
-
-# 批量：传 templateIds，返回 zip（每个模板一份填充后的 docx）
-curl -X POST http://127.0.0.1:8787/api/renders \
-  -H 'Content-Type: application/json' \
-  -d '{"templateIds":["<id1>","<id2>"],"values":{"任务单号":"T1","日期":"2026-12-05","创建人":"张三","背景":"<p>富文本</p>","摘要":"摘要"}}' \
-  -o batch.zip
+  -d '{"templateIds":["<id1>","<id2>"],"values":{...}}' \
+  -o out.zip
 ```
 
-同名字段按归一化名称合并（中英文、空格、大小写）；类型不兼容时返回 `422 SCHEMA_CONFLICT` 并列出各模板的类型。
+完整契约见 [docs/api.md](docs/api.md)。
+
+## 离线发行
+
+`make release` 产出：
+
+```text
+dist/docgen-0.3.0-linux-x64
+dist/docgen-0.3.0-windows-x64.exe
+dist/SHA256SUMS.txt
+```
+
+目标机直接运行，无需安装任何运行时：
+
+```bash
+chmod +x docgen-0.3.0-linux-x64
+./docgen-0.3.0-linux-x64 serve
+```
 
 ## 测试
 
 ```bash
-bun test          # 29 个用例：占位符、扫描、回填、页眉页脚、富文本、多模板合并
-bun run typecheck
+go test ./...        # 解析、回填、富文本、合并、页眉页脚
+go vet ./...
+npm run typecheck    # Web
+npm run build:web
 ```
 
-浏览器端到端（Puppeteer）已验证单模板与多模板两条链路；生成的 docx 用 LibreOffice 转 PDF 检查过版式。
+测试 docx 在 `testdata/fixtures/`，已提交，不需要 Python。
+
+## 目录
+
+```text
+cmd/docgen/             入口：CLI / serve 分发
+internal/
+  placeholder/          占位符语法、类型词表
+  ooxml/                docx 解包、XML DOM、重新打包
+  docx/                 扫描、段落/run、富文本、回填
+  merge/                多模板字段合并
+  schema/               values JSON Schema
+  cli/                  命令实现
+  server/               HTTP API + 内嵌 Web
+  format/               日期/数字等格式化
+  version/              版本号
+web/                    React + TS + Vite（构建产物 web/dist 提交）
+testdata/fixtures/      测试 docx
+docs/                   需求、架构、API、开发、变更
+```
 
 ## 文档
 
@@ -157,40 +173,9 @@ bun run typecheck
 - [HTTP API](docs/api.md)
 - [开发指南](docs/development.md)
 - [变更记录](docs/CHANGELOG.md)
-- 测试 docx 说明：[testdata/fixtures/README.md](testdata/fixtures/README.md)
-
-## 目录
-
-```text
-src/
-  core/                 纯领域逻辑（不依赖 React/Web）
-    placeholder.ts      占位符语法、类型词表、拼写纠正
-    merge.ts            多模板字段合并与冲突检测
-    docx/zip.ts         docx 解包/打包
-    docx/xml.ts         保留命名空间前缀的 XML DOM
-    docx/text.ts        段落文本与 run 区间
-    docx/scan.ts        正文/表格/页眉页脚扫描、字段聚合
-    docx/richtext.ts    HTML 子集 → OOXML
-    docx/render.ts      回填引擎
-  generated/            内联后的 Web 单文件（build:web 生成）
-  server.ts             REST API + 内嵌 Web（Bun.serve）
-  cli.ts                CLI
-scripts/                build-web.ts / build-release.ts
-web/src/
-  components/           TemplatesPage / FormPage / RichText / icons
-  lib/                  API 客户端与前端类型
-  App.tsx               全局状态与路由
-test/                   Bun 测试
-testdata/fixtures/      已提交的 docx 样例（无 Python 依赖）
-docs/                   需求、架构、API、开发指南、截图
-```
-
-> 仓库不需要 Python / venv：早期用于生成 fixture 的 Python 环境已移除，`.docx` 直接提交。
 
 ## 路线
 
-- M4：Tab 分组自定义（拖拽/改名/合并）
-- M5 ✅：多文档勾选、同名字段复用、批量 zip（已实现）
 - M6：表格 / 图片字段、真正的 Word 编号列表
-- M7：OpenAPI、JSON Schema、capabilities、幂等、MCP
-- M8 ✅：Bun 单文件打包、Web/API 内嵌、离线分发（安全加固后续）
+- M7：OpenAPI、capabilities、持久化、鉴权
+- M8 ✅：单文件打包、Web/API 内嵌、离线分发
