@@ -29,25 +29,40 @@ const (
 type App struct {
 	store *store.Store
 	ui    fs.FS
+	token string
 }
 
-func New(st *store.Store) *App {
-	return &App{store: st, ui: webassets.Files}
+func New(st *store.Store, token string) *App {
+	return &App{store: st, ui: webassets.Files, token: token}
 }
 
-func (a *App) Run(port int) error {
-	addr := fmt.Sprintf("127.0.0.1:%d", port)
+func (a *App) Run(host string, port int) error {
+	if host == "" {
+		host = "127.0.0.1"
+	}
+	addr := fmt.Sprintf("%s:%d", host, port)
 	fmt.Printf("docgen web: http://%s\n", addr)
+	if host != "127.0.0.1" && host != "localhost" {
+		fmt.Printf("warning: 监听非本机地址 %s，请确认已设置 --token\n", host)
+	}
 	return http.ListenAndServe(addr, a)
 }
 
 func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Access-Control-Allow-Methods", "GET,POST,DELETE,OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 	if r.Method == http.MethodOptions {
 		w.WriteHeader(http.StatusNoContent)
 		return
+	}
+
+	if a.token != "" && strings.HasPrefix(r.URL.Path, "/api/") &&
+		r.URL.Path != "/api/health" && r.URL.Path != "/api/openapi.json" {
+		if r.Header.Get("Authorization") != "Bearer "+a.token {
+			writeError(w, http.StatusUnauthorized, "UNAUTHORIZED", "需要访问 token", nil)
+			return
+		}
 	}
 
 	switch {
@@ -55,6 +70,8 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"ok": true, "service": "docgen", "version": version.Version, "templates": a.store.Count(),
 		})
+	case r.URL.Path == "/api/openapi.json":
+		writeJSON(w, http.StatusOK, openAPISpec())
 	case r.URL.Path == "/api/templates":
 		a.handleTemplates(w, r)
 	case strings.HasPrefix(r.URL.Path, "/api/templates/"):

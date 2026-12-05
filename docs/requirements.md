@@ -1,6 +1,6 @@
-# docgen 需求（v1.1）
+# docgen 需求（v1.2）
 
-- 版本：1.1.0
+- 版本：1.2.0
 - 日期：2026-12-05
 - 定位：本地优先的 Word 模板填充工具
 - 形态：**单二进制**（Go 内核 + 内嵌 Web），CLI 与 Web 双入口
@@ -66,7 +66,7 @@
 | 图片 | image | 上传 / 嵌入 | `{data, mime, width?, height?}` |
 | 标题 | heading | 单行输入 | string |
 
-富文本支持：段落、粗、斜、下划线、删除线、颜色、列表、链接（视觉）。
+富文本支持：段落、粗、斜、下划线、删除线、颜色、列表、链接（真实 `w:hyperlink` 关系，PDF/Word 可点击）。
 
 表格值：
 
@@ -89,7 +89,9 @@
 - 小控件（字符串/数字/日期/单选/多选/布尔/标题）→「基本信息」一页；
 - 大控件（段落/富文本/列表/表格/图片）各自一个 Tab；
 - Tab 显示完成度；校验失败跳到出错 Tab；
-- 分组规则固定，v1.2 再做拖拽/改名/合并。
+- 支持自定义分组：改名、排序、移动字段（上/下移）；
+- 分组配置存浏览器 localStorage，按模板 id 记忆；
+- 批量填写使用默认分组。
 
 ### 5.2 单页长表单
 
@@ -132,6 +134,12 @@ docgen help
 - 退出码：0 / 2 / 3 / 4 / 5；
 - 非交互、不自动开浏览器、不覆盖确认。
 
+## 8.1 链接与布局
+
+- 富文本 `<a href="https://...">` → `w:hyperlink r:id` + External 关系；`#anchor` → `w:anchor`；
+- 只允许 http/https/mailto/tel；
+- Tab 分组设置：Web 「分组」按钮，改名/排序/移动字段，保存后立即生效。
+
 ## 9. API
 
 见 [api.md](api.md)。核心：
@@ -140,6 +148,8 @@ docgen help
 - `POST/GET /api/templates`、`GET/DELETE /api/templates/{id}`
 - `POST /api/schemas/merge`
 - `POST /api/renders`（单模板 docx / 多模板 zip）
+- `GET /api/openapi.json`（OpenAPI 3.1）
+- 可选 Bearer token：`Authorization: Bearer <token>`；Web 用 `?token=`
 - 非 `/api` GET → 内嵌 Web
 
 ## 10. 非功能
@@ -150,7 +160,7 @@ docgen help
 | 内存 | 服务 ~16 MB；CLI ~11 MB |
 | 启动 | CLI 2–5 ms |
 | 平台 | Linux / Windows x64（交叉编译） |
-| 安全 | 只监听 127.0.0.1；上传 ≤ 20 MB/20 个；zip 解压上限 |
+| 安全 | 默认只监听 127.0.0.1；`--host 0.0.0.0` 需配 `--token`；上传 ≤ 20 MB/20 个；zip 解压上限 |
 | 兼容 | Word 2016+ / WPS / LibreOffice |
 | 离线 | 无外网、无运行时安装 |
 
@@ -161,6 +171,8 @@ docgen help
 - 富文本加粗、颜色、列表可见；
 - 表格按列/行生成，LibreOffice 打开正常；
 - 图片嵌入 media + 关系，LibreOffice 可见；
+- 超链接在 PDF 中可点击；
+- 分组改名/移动字段后刷新仍保留；
 - 列表使用 Word 原生 `numPr`，不出现文本 `• ` 前缀；
 - 两个同名字段模板合并后只填一次，zip 内两份都正确；
 - 无 Go/Bun/Node 环境运行单文件，Web 与 CLI 均可用；
@@ -172,4 +184,5 @@ docgen help
 |---|---|
 | v1.0 ✅ | 解析/回填/富文本/多模板/Web/CLI/API/持久化/单文件 |
 | v1.1 ✅ | 表格/图片字段、Word 原生编号、表格/图片 Web 编辑器 |
-| v1.2 | Tab 自定义（拖拽/改名/合并）、OpenAPI、鉴权 |
+| v1.2 ✅ | Tab 改名/排序/移动字段、真实超链接、OpenAPI、Bearer token、局域网监听 |
+| v1.3 | 用户体系、跨设备布局同步、文本框/脚注覆盖 |

@@ -18,6 +18,40 @@ type renderContext struct {
 	pkg         *ooxml.Package
 	nextID      int
 	bulletNumID int
+	links       map[string]string
+}
+
+func linkAllowed(url string) bool {
+	lower := strings.ToLower(strings.TrimSpace(url))
+	for _, prefix := range []string{"http://", "https://", "mailto:", "tel:"} {
+		if strings.HasPrefix(lower, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *renderContext) linkResolver(part, url string) (string, string) {
+	url = strings.TrimSpace(url)
+	if url == "" {
+		return "", ""
+	}
+	if strings.HasPrefix(url, "#") {
+		return "", strings.TrimPrefix(url, "#")
+	}
+	if !linkAllowed(url) {
+		return "", ""
+	}
+	key := part + "\x00" + url
+	if id, ok := c.links[key]; ok {
+		return id, ""
+	}
+	id, err := c.pkg.AddHyperlinkRelationship(part, url)
+	if err != nil {
+		return "", ""
+	}
+	c.links[key] = id
+	return id, ""
 }
 
 func (c *renderContext) nextDrawingID() int {
@@ -153,7 +187,7 @@ func replacePlain(segments []textSeg, match placeholder.Match, replacement strin
 	setTextNode(first.node, data[:local]+replacement+data[local:])
 }
 
-func replaceInline(paragraph *ooxml.Node, segments []textSeg, match placeholder.Match, typ placeholder.Type, value any, options RenderOptions) {
+func replaceInline(ctx *renderContext, part string, paragraph *ooxml.Node, segments []textSeg, match placeholder.Match, typ placeholder.Type, value any, options RenderOptions) {
 	overlap := make([]textSeg, 0, 4)
 	for _, seg := range segments {
 		if seg.end > match.Start && seg.start < match.End {
@@ -218,7 +252,8 @@ func replaceInline(paragraph *ooxml.Node, segments []textSeg, match placeholder.
 	}
 	switch {
 	case typ == placeholder.TypeRichText:
-		replacement = append(replacement, runsToXML(htmlToInlineRuns(valueString(value)), baseRPr)...)
+		resolver := func(link string) (string, string) { return ctx.linkResolver(part, link) }
+		replacement = append(replacement, runsToXMLWithLinks(htmlToInlineRuns(valueString(value)), baseRPr, resolver)...)
 	case typ == placeholder.TypeList:
 		text := listJoin(value)
 		if text != "" {
@@ -252,7 +287,7 @@ func replaceInline(paragraph *ooxml.Node, segments []textSeg, match placeholder.
 	parent.Children = kept
 }
 
-func replaceRichBlock(info paraInfo, value any) bool {
+func replaceRichBlock(ctx *renderContext, part string, info paraInfo, value any) bool {
 	parent := info.Parent
 	if parent == nil {
 		return false
@@ -267,7 +302,8 @@ func replaceRichBlock(info paraInfo, value any) bool {
 	}
 	pPr := info.Node.FirstChild("pPr")
 	baseRPr := firstRunRPr(info.Node)
-	paragraphs := blocksToXML(blocks, pPr, baseRPr)
+	resolver := func(link string) (string, string) { return ctx.linkResolver(part, link) }
+	paragraphs := blocksToXML(blocks, pPr, baseRPr, resolver)
 	idx := indexOf(parent.Children, info.Node)
 	if idx < 0 {
 		return false
@@ -303,7 +339,7 @@ func replaceListBlock(ctx *renderContext, part string, info paraInfo, value any)
 		}
 	}
 	if len(filtered) == 0 {
-		return replaceRichBlock(info, "")
+		return replaceRichBlock(ctx, part, info, "")
 	}
 	numID := 0
 	if ctx != nil {
@@ -320,7 +356,7 @@ func replaceListBlock(ctx *renderContext, part string, info paraInfo, value any)
 	}
 	pPr := info.Node.FirstChild("pPr")
 	baseRPr := firstRunRPr(info.Node)
-	paragraphs := blocksToXML(blocks, pPr, baseRPr)
+	paragraphs := blocksToXML(blocks, pPr, baseRPr, nil)
 	idx := indexOf(parent.Children, info.Node)
 	if idx < 0 {
 		return false
@@ -364,7 +400,7 @@ func renderParagraph(ctx *renderContext, part string, info paraInfo, values map[
 		}
 		blockOnly := strings.TrimSpace(text[:selected.Start]) == "" && strings.TrimSpace(text[selected.End:]) == ""
 		if typ == placeholder.TypeRichText && blockOnly {
-			return replaceRichBlock(info, value) || changed
+			return replaceRichBlock(ctx, part, info, value) || changed
 		}
 		if typ == placeholder.TypeList && blockOnly {
 			return replaceListBlock(ctx, part, info, value) || changed
@@ -375,7 +411,7 @@ func renderParagraph(ctx *renderContext, part string, info paraInfo, values map[
 		if typ == placeholder.TypeImage && blockOnly {
 			return replaceImageBlock(ctx, part, info, value) || changed
 		}
-		replaceInline(info.Node, segments, *selected, typ, value, options)
+		replaceInline(ctx, part, info.Node, segments, *selected, typ, value, options)
 		changed = true
 	}
 	return changed
@@ -386,7 +422,7 @@ func RenderPackage(pkg *ooxml.Package, values map[string]any, options RenderOpti
 	valueMap := normalizeValueMap(values)
 	typeMap := normalizeTypeMap(options.Types)
 
-	ctx := &renderContext{pkg: pkg, nextID: maxDrawingID(pkg)}
+	ctx := &renderContext{pkg: pkg, nextID: maxDrawingID(pkg), links: make(map[string]string)}
 	for _, part := range pkg.TextParts() {
 		root, err := pkg.ParsePart(part)
 		if err != nil {

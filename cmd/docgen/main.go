@@ -26,14 +26,14 @@ func defaultDataDir() string {
 	return "data"
 }
 
-func serve(port int, dataDir string) {
+func serve(host string, port int, dataDir, token string) {
 	st, err := store.Open(dataDir)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "打开数据目录失败:", err)
 		os.Exit(5)
 	}
 	fmt.Printf("docgen %s · data: %s\n", version.Version, dataDir)
-	if err := server.New(st).Run(port); err != nil {
+	if err := server.New(st, token).Run(host, port); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(5)
 	}
@@ -44,7 +44,7 @@ func main() {
 
 	if len(args) == 0 {
 		if isTerminal() {
-			serve(8787, defaultDataDir())
+			serve("127.0.0.1", 8787, defaultDataDir(), os.Getenv("DOCGEN_TOKEN"))
 			return
 		}
 		cli.Help(os.Stdout)
@@ -55,7 +55,9 @@ func main() {
 		fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 		fs.SetOutput(os.Stderr)
 		port := fs.Int("port", 8787, "监听端口")
+		host := fs.String("host", "127.0.0.1", "监听地址；局域网访问用 0.0.0.0")
 		dataDir := fs.String("data-dir", defaultDataDir(), "数据目录")
+		token := fs.String("token", os.Getenv("DOCGEN_TOKEN"), "可选 Bearer token")
 		if err := fs.Parse(args[1:]); err != nil {
 			os.Exit(2)
 		}
@@ -63,7 +65,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, "无效端口")
 			os.Exit(2)
 		}
-		serve(*port, *dataDir)
+		serve(*host, *port, *dataDir, *token)
 		return
 	}
 

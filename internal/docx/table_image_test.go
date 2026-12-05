@@ -180,3 +180,37 @@ func TestBulletNumberingCreatesPart(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestRenderHyperlink(t *testing.T) {
+	data, err := os.ReadFile("../../testdata/fixtures/basic.docx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := RenderBytes(data, map[string]any{
+		"背景": `<p>查看 <a href="https://example.com/docs">文档</a></p>`,
+	}, RenderOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkg, err := ooxml.Open(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := pkg.Part("word/document.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(doc), "<w:hyperlink") || !strings.Contains(string(doc), `r:id="rId`) {
+		t.Fatalf("hyperlink missing: %s", doc)
+	}
+	rels, err := pkg.Part("word/_rels/document.xml.rels")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(rels), "https://example.com/docs") || !strings.Contains(string(rels), `TargetMode="External"`) {
+		t.Fatalf("hyperlink relationship missing: %s", rels)
+	}
+	if strings.Contains(string(doc), "{{背景") {
+		t.Fatal("rich text placeholder left")
+	}
+}

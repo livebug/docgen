@@ -9,7 +9,8 @@ import (
 )
 
 const (
-	relImage = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"
+	relImage     = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"
+	relHyperlink = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink"
 )
 
 var reRelID = regexp.MustCompile(`^rId(\d+)$`)
@@ -71,6 +72,15 @@ func (p *Package) AddImageRelationship(partName, mediaName string) (string, erro
 
 // AddRelationship 在部件的 .rels 中新增关系，返回 rId。
 func (p *Package) AddRelationship(partName, relType, target string) (string, error) {
+	return p.addRelationship(partName, relType, target, "")
+}
+
+// AddHyperlinkRelationship 新增外部超链接关系（TargetMode=External）。
+func (p *Package) AddHyperlinkRelationship(partName, target string) (string, error) {
+	return p.addRelationship(partName, relHyperlink, target, "External")
+}
+
+func (p *Package) addRelationship(partName, relType, target, targetMode string) (string, error) {
 	relsPart := relationshipPart(partName)
 	var root *Node
 	if p.HasPart(relsPart) {
@@ -101,6 +111,9 @@ func (p *Package) AddRelationship(partName, relType, target string) (string, err
 	rel.SetAttr("", "Id", id)
 	rel.SetAttr("", "Type", relType)
 	rel.SetAttr("", "Target", target)
+	if targetMode != "" {
+		rel.SetAttr("", "TargetMode", targetMode)
+	}
 	root.Children = append(root.Children, rel)
 
 	data, err := root.Encode()

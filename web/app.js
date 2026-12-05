@@ -2,6 +2,19 @@
 
 /* docgen Web —— 原生 JS，无构建、无框架。 */
 
+const API_TOKEN = (() => {
+  try {
+    const fromURL = new URLSearchParams(location.search).get('token');
+    if (fromURL) {
+      localStorage.setItem('docgen.token', fromURL);
+      return fromURL;
+    }
+    return localStorage.getItem('docgen.token') || '';
+  } catch (_) {
+    return '';
+  }
+})();
+
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
@@ -28,7 +41,8 @@ const ICONS = {
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/>',
   sparkle: '<path d="m12 4 1.8 4.2L18 10l-4.2 1.8L12 16l-1.8-4.2L6 10l4.2-1.8z"/><path d="M18.5 15.5l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7z"/>',
   alert: '<path d="M12 4 3.5 19h17z"/><path d="M12 10v4M12 16.5h.01"/>',
-  spinner: '<path d="M12 3a9 9 0 1 0 9 9"/>'
+  spinner: '<path d="M12 3a9 9 0 1 0 9 9"/>',
+  settings: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="7" cy="17" r="2"/>'
 };
 
 function icon(name, cls = '') {
@@ -60,18 +74,24 @@ const state = {
   values: {},
   errors: new Set(),
   busy: false,
+  layouts: {},
+  layoutDraft: null,
   toastTimer: null
 };
 
 /* ---------------- API ---------------- */
 
 async function request(url, options = {}) {
-  const res = await fetch(url, options);
+  const opts = { ...options };
+  opts.headers = new Headers(options.headers || {});
+  if (API_TOKEN) opts.headers.set('Authorization', 'Bearer ' + API_TOKEN);
+  const res = await fetch(url, opts);
   if (!res.ok) {
     let message = `请求失败（HTTP ${res.status}）`;
     try {
       const body = await res.json();
       if (body && body.message) message = body.message;
+      if (res.status === 401) message = '需要访问 token：在 URL 后加 ?token=...';
     } catch (_) { /* ignore */ }
     throw new Error(message);
   }
@@ -237,6 +257,117 @@ function buildGroups(fields) {
   if (small.length) groups.push({ id: 'base', name: '基本信息', fields: small });
   fields.filter((f) => LARGE.has(f.type)).forEach((f) => groups.push({ id: 'f_' + f.key, name: f.label, fields: [f] }));
   return groups;
+}
+
+function defaultLayout(fields) {
+  const groups = [];
+  const small = fields.filter((f) => !LARGE.has(f.type));
+  if (small.length) groups.push({ id: 'base', name: '基本信息', fields: small });
+  fields.filter((f) => LARGE.has(f.type)).forEach((f) => groups.push({ id: 'g_' + f.key, name: f.label, fields: [f] }));
+  return groups;
+}
+
+function storageKey(id) {
+  return 'docgen.layout.' + id;
+}
+
+function loadLayout(id) {
+  try {
+    const raw = localStorage.getItem(storageKey(id));
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function normalizeLayout(layout, fields) {
+  if (!layout || !Array.isArray(layout.groups)) return defaultLayout(fields);
+  const byKey = new Map(fields.map((f) => [f.key, f]));
+  const used = new Set();
+  const groups = [];
+  for (const raw of layout.groups) {
+    if (!raw || !Array.isArray(raw.fields)) continue;
+    const groupFields = [];
+    for (const key of raw.fields) {
+      const field = byKey.get(key);
+      if (!field || used.has(key)) continue;
+      used.add(key);
+      groupFields.push(field);
+    }
+    groups.push({ id: raw.id || ('g_' + groups.length), name: raw.name || '分组', fields: groupFields });
+  }
+  if (!groups.length) groups.push({ id: 'base', name: '基本信息', fields: [] });
+  const remaining = fields.filter((f) => !used.has(f.key));
+  if (remaining.length) groups[0].fields.push(...remaining);
+  return groups;
+}
+
+function groupsFor(active) {
+  if (!active || active.id === 'batch') return defaultLayout(active ? active.fields : []);
+  if (!(active.id in state.layouts)) state.layouts[active.id] = loadLayout(active.id);
+  const custom = state.layouts[active.id];
+  return custom ? normalizeLayout(custom, active.fields) : defaultLayout(active.fields);
+}
+
+function openLayoutSettings() {
+  const active = state.active;
+  if (!active || active.id === 'batch') return;
+  const groups = groupsFor(active);
+  state.layoutDraft = groups.map((g) => ({ id: g.id, name: g.name, fields: g.fields.map((f) => f.key) }));
+  renderLayoutModal();
+}
+
+function renderLayoutModal() {
+  const active = state.active;
+  if (!active || !state.layoutDraft) return;
+  const draft = state.layoutDraft;
+  const byKey = new Map(active.fields.map((f) => [f.key, f]));
+  const groupOptions = (selected) => draft.map((g, i) => `<option value="${i}" ${i === selected ? 'selected' : ''}>${esc(g.name || '未命名分组')}</option>`).join('');
+  const rows = draft.map((group, gi) => {
+    const fields = group.fields.map((key) => {
+      const field = byKey.get(key);
+      if (!field) return '';
+      return `<div class="layout-field-row">
+        <span class="layout-field-name">${esc(field.label)}${field.required ? ' <b class="req">*</b>' : ''}</span>
+        <span class="chip">${TYPE_LABEL[field.type] || field.type}</span>
+        <select class="select layout-move" data-layout-move="${esc(key)}">${groupOptions(gi)}</select>
+      </div>`;
+    }).join('');
+    return `<div class="layout-group">
+      <div class="layout-group-head">
+        <input class="input layout-name" data-layout-name="${gi}" value="${esc(group.name)}" />
+        <button type="button" class="icon-btn" data-action="layout-up" data-index="${gi}" title="上移">↑</button>
+        <button type="button" class="icon-btn" data-action="layout-down" data-index="${gi}" title="下移">↓</button>
+        <button type="button" class="icon-btn danger" data-action="layout-del" data-index="${gi}" title="删除分组">${icon('trash', 'icon-sm')}</button>
+      </div>
+      <div class="layout-fields">${fields || '<p class="muted small">暂无字段</p>'}</div>
+    </div>`;
+  }).join('');
+  showModal(`
+    <div class="modal-head">
+      <h2>分组设置</h2>
+      <p>改名、排序，或把字段移动到其他分组；保存后只影响当前浏览器。</p>
+    </div>
+    <div class="modal-body">
+      <div class="layout-editor">${rows}</div>
+      <div style="margin-top:12px"><button class="btn btn-ghost" data-action="layout-add">${icon('plus', 'icon-sm')}新建分组</button></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-quiet" data-action="layout-reset">恢复默认</button>
+      <button class="btn btn-quiet" data-close-modal>取消</button>
+      <button class="btn btn-primary" data-action="layout-save">保存</button>
+    </div>`);
+}
+
+function saveLayout() {
+  const active = state.active;
+  if (!active || !state.layoutDraft) return;
+  const layout = { groups: state.layoutDraft.map((g) => ({ id: g.id, name: g.name, fields: g.fields.slice() })) };
+  state.layouts[active.id] = layout;
+  try { localStorage.setItem(storageKey(active.id), JSON.stringify(layout)); } catch (_) { /* ignore */ }
+  state.layoutDraft = null;
+  closeModal();
+  renderForm();
 }
 
 function isFilled(field, value) {
@@ -420,7 +551,7 @@ function groupCount(group) {
 function renderForm() {
   const active = state.active;
   if (!active) return;
-  const groups = buildGroups(active.fields);
+  const groups = groupsFor(active);
   if (!state.group || !groups.some((g) => g.id === state.group)) state.group = groups[0] && groups[0].id;
   const group = groups.find((g) => g.id === state.group) || groups[0];
   const required = active.fields.filter((f) => f.required);
@@ -480,6 +611,7 @@ function renderForm() {
           <p class="meta">${isBatch ? `同名字段已合并 · 生成 ${active.batchIds.length} 份文档并打包 zip` : `${active.placeholders} 处占位符 · 结构解析完成 · ${(active.warnings || []).length} 条警告`}</p>
         </div>
         <div class="head-right">
+          ${isBatch ? '' : `<button class="btn btn-ghost" data-action="layout-settings">${icon('settings', 'icon-sm')}分组</button>`}
           <div class="segmented">
             <button class="${state.layout === 'tab' ? 'active' : ''}" data-action="layout" data-layout="tab">${icon('bookmark', 'icon-sm')}书签 Tab</button>
             <button class="${state.layout === 'long' ? 'active' : ''}" data-action="layout" data-layout="long">${icon('list', 'icon-sm')}单页长表单</button>
@@ -519,7 +651,7 @@ function refreshProgress() {
   if (text) text.textContent = `已完成 ${done}/${required.length}`;
   const bar = $('[data-progress-bar]');
   if (bar) bar.style.width = pct + '%';
-  for (const group of buildGroups(active.fields)) {
+  for (const group of groupsFor(active)) {
     const count = groupCount(group);
     const el = document.querySelector(`[data-count="${group.id}"]`);
     if (!el) continue;
@@ -573,7 +705,7 @@ async function submitForm() {
   state.errors = new Set(missing.map((f) => f.key));
   if (missing.length) {
     if (state.layout === 'tab') {
-      const group = buildGroups(active.fields).find((g) => g.fields.some((f) => f.key === missing[0].key));
+      const group = groupsFor(active).find((g) => g.fields.some((f) => f.key === missing[0].key));
       if (group) state.group = group.id;
     }
     renderForm();
@@ -718,8 +850,7 @@ document.addEventListener('click', (e) => {
     closeModal();
     return;
   }
-  const close = e.target.closest('[data-close-modal]');
-  if (close) {
+  if (e.target.closest('button[data-close-modal]')) {
     closeModal();
     return;
   }
@@ -782,6 +913,47 @@ document.addEventListener('click', (e) => {
     openBatch();
     return;
   }
+  if (action === 'layout-settings') {
+    openLayoutSettings();
+    return;
+  }
+  if (action === 'layout-add') {
+    if (!state.layoutDraft) return;
+    state.layoutDraft.push({ id: 'g_' + Date.now(), name: '新分组', fields: [] });
+    renderLayoutModal();
+    return;
+  }
+  if (action === 'layout-del') {
+    if (!state.layoutDraft) return;
+    const index = Number(el.dataset.index);
+    if (state.layoutDraft.length <= 1) return;
+    const [removed] = state.layoutDraft.splice(index, 1);
+    state.layoutDraft[0].fields.push(...removed.fields);
+    renderLayoutModal();
+    return;
+  }
+  if (action === 'layout-up' || action === 'layout-down') {
+    if (!state.layoutDraft) return;
+    const index = Number(el.dataset.index);
+    const target = action === 'layout-up' ? index - 1 : index + 1;
+    if (target < 0 || target >= state.layoutDraft.length) return;
+    const [group] = state.layoutDraft.splice(index, 1);
+    state.layoutDraft.splice(target, 0, group);
+    renderLayoutModal();
+    return;
+  }
+  if (action === 'layout-save') {
+    saveLayout();
+    return;
+  }
+  if (action === 'layout-reset') {
+    if (!state.active) return;
+    state.layouts[state.active.id] = null;
+    try { localStorage.removeItem(storageKey(state.active.id)); } catch (_) { /* ignore */ }
+    state.layoutDraft = defaultLayout(state.active.fields).map((g) => ({ id: g.id, name: g.name, fields: g.fields.map((f) => f.key) }));
+    renderLayoutModal();
+    return;
+  }
   if (action === 'layout') {
     state.layout = el.dataset.layout;
     renderForm();
@@ -793,7 +965,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (action === 'next-group') {
-    const groups = buildGroups(state.active.fields);
+    const groups = groupsFor(state.active);
     const index = groups.findIndex((g) => g.id === state.group);
     if (groups[index + 1]) {
       state.group = groups[index + 1].id;
@@ -884,6 +1056,13 @@ document.addEventListener('input', (e) => {
   const target = e.target;
   const active = state.active;
   if (!active) return;
+  if (target.matches('[data-layout-name]')) {
+    if (state.layoutDraft) {
+      const index = Number(target.dataset.layoutName);
+      if (state.layoutDraft[index]) state.layoutDraft[index].name = target.value;
+    }
+    return;
+  }
   if (target.matches('[data-field]')) {
     const key = target.dataset.field;
     state.values[key] = target.type === 'checkbox' ? target.checked : target.value;
@@ -989,4 +1168,18 @@ document.addEventListener('change', (e) => {
   };
   reader.readAsDataURL(file);
   target.value = '';
+});
+
+
+document.addEventListener('change', (e) => {
+  const target = e.target;
+  if (!target.matches('[data-layout-move]') || !state.layoutDraft) return;
+  const key = target.dataset.layoutMove;
+  const to = Number(target.value);
+  if (!Number.isInteger(to) || !state.layoutDraft[to]) return;
+  for (const group of state.layoutDraft) {
+    group.fields = group.fields.filter((item) => item !== key);
+  }
+  state.layoutDraft[to].fields.push(key);
+  renderLayoutModal();
 });

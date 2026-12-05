@@ -6,7 +6,7 @@
 - **CLI**：JSON 输入输出，适合 AI Agent / 脚本。
 - **单文件**：Go 编译，内嵌 Web + API，目标机不需要任何运行时。
 
-版本：**v1.1.0**（clean-room 重写 + 表格/图片/原生编号）
+版本：**v1.2.0**（自定义布局 + 真实超链接 + OpenAPI）
 
 ![模板库](docs/screenshots/10-templates.png)
 
@@ -16,6 +16,8 @@
 
 ![图片上传](docs/screenshots/17-image.png)
 
+![自定义分组](docs/screenshots/18-layout.png)
+
 ![生成的 Word（LibreOffice 验证）](docs/screenshots/13-render-result.png)
 
 ## 特性
@@ -24,6 +26,9 @@
 - 类型：字符串 / 段落 / 富文本 / 数字 / 日期 / 单选 / 多选 / 布尔 / 列表 / 表格 / 图片 / 标题
 - 回填：保持原字体、标题、页眉页脚；富文本支持粗/斜/下划线/颜色/链接
 - 高级：**表格字段**（列/行数据生成 Word 表格）、**图片字段**（PNG/JPEG/GIF 嵌入）、**Word 原生项目编号**
+- 布局：Tab 分组可改名、排序、移动字段，浏览器本地记忆
+- 链接：富文本 `<a href>` 写真实 `w:hyperlink` 关系，PDF/Word 可点击
+- 集成：`/api/openapi.json`、可选 Bearer token、`--host 0.0.0.0` 局域网访问
 - 多模板：同名字段合并、类型冲突检测、一次填写、批量 zip
 - 持久化：模板与解析结果存 JSON 索引 + 文件，重启不丢
 - 单文件：Linux 6.9 MB / Windows 7.0 MB，无 Go / Node / Python 依赖
@@ -34,9 +39,10 @@
 make build
 ./dist/docgen            # TTY：启动 Web；非 TTY：打印 help
 ./dist/docgen serve      # 显式启动 Web + API
+./dist/docgen serve --host 0.0.0.0 --token secret   # 局域网 + token
 ```
 
-打开 <http://127.0.0.1:8787>。
+打开 <http://127.0.0.1:8787>；设置 token 后打开 `http://host:8787/?token=secret`。
 
 - 双击 exe / 终端直接运行：自动启动 Web；
 - AI / 脚本无终端调用：只打印 help，不会挂起；
@@ -94,9 +100,11 @@ curl -X POST http://127.0.0.1:8787/api/schemas/merge \
 curl -X POST http://127.0.0.1:8787/api/renders \
   -H 'Content-Type: application/json' \
   -d '{"templateIds":["<id1>","<id2>"],"values":{...}}' -o out.zip
+
+curl http://127.0.0.1:8787/api/openapi.json   # OpenAPI 3.1
 ```
 
-完整契约见 [docs/api.md](docs/api.md)。
+设置 token 后，API 请求加 `Authorization: Bearer <token>`。完整契约见 [docs/api.md](docs/api.md)。
 
 ## 构建与测试
 
@@ -109,8 +117,8 @@ make release    # Linux + Windows 单文件 + SHA256SUMS
 产物：
 
 ```text
-dist/docgen-1.1.0-linux-x64
-dist/docgen-1.1.0-windows-x64.exe
+dist/docgen-1.2.0-linux-x64
+dist/docgen-1.2.0-windows-x64.exe
 dist/SHA256SUMS.txt
 ```
 
@@ -159,7 +167,7 @@ Web 端表格可直接编辑行列，图片可直接上传；CLI/API 传上述�
 
 ## 限制
 
-- 链接为视觉样式，未写 `w:hyperlink`
-- Tab 分组规则固定，暂不支持拖拽/改名/合并
-- 无鉴权，仅监听 `127.0.0.1`
+- 文本框、脚注、内容控件覆盖有限
+- 自定义分组保存在当前浏览器 localStorage，不跨设备同步
+- 鉴权为单一 Bearer token，无用户体系
 - Windows 二进制已交叉编译，未在 Windows 实机验证

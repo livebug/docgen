@@ -1,5 +1,22 @@
 # 变更记录
 
+## 1.2.0 — 2026-12-05
+
+### 新增
+
+- **Tab 分组自定义**：改名、上/下移、把字段移动到其他分组；按模板存 localStorage
+- **真实超链接**：富文本 `<a href>` → `w:hyperlink` + External 关系，PDF/Word 可点击
+- **OpenAPI 3.1**：`GET /api/openapi.json`
+- **鉴权/局域网**：`serve --host 0.0.0.0 --token secret`；Web 用 `?token=`
+- 模态框关闭逻辑修复：点击内部按钮不再被 backdrop 拦截
+
+### 已知限制
+
+- 布局存当前浏览器 localStorage，不跨设备同步
+- 单一 Bearer token，无用户体系
+- 文本框、脚注、内容控件覆盖有限
+- Windows 二进制未实机验证
+
 ## 1.1.0 — 2026-12-05
 
 ### 新增

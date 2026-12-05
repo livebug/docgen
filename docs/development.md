@@ -22,8 +22,10 @@ make build          # -> dist/docgen
 
 ```bash
 ./dist/docgen serve --port 8787 --data-dir /var/lib/docgen
+# 局域网 + token
+./dist/docgen serve --host 0.0.0.0 --token secret
 # 或
-DOCGEN_DATA_DIR=/var/lib/docgen ./dist/docgen serve
+DOCGEN_DATA_DIR=/var/lib/docgen DOCGEN_TOKEN=secret ./dist/docgen serve
 ```
 
 ## 常用命令
@@ -82,6 +84,7 @@ go vet ./...
 - 跨 run、表格路径、页眉页脚
 - 回填：字符串/日期/段落/富文本（颜色、列表）
 - 表格生成、图片嵌入（media/rels/content-types）、原生编号
+- 富文本超链接（w:hyperlink + External 关系）
 - 多模板合并、类型提升、冲突
 - JSON 持久化：写入、重载、删除
 
@@ -128,6 +131,8 @@ dist/SHA256SUMS.txt
 ## 常见问题
 
 **端口占用**：`docgen serve --port 8788`。
+
+**局域网访问**：`serve --host 0.0.0.0 --token secret`；Web 打开 `http://host:8787/?token=secret`，API 加 `Authorization: Bearer secret`。
 
 **双击没反应**：无参数在 Windows 控制台应判为 TTY 并启动 Web；如被重定向（如服务方式）则打印 help，显式用 `serve`。
 

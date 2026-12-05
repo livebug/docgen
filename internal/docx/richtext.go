@@ -77,18 +77,53 @@ func runProperties(style runStyle, base *ooxml.Node) *ooxml.Node {
 	return rPr
 }
 
+func runToNode(spec runSpec, baseRPr *ooxml.Node) *ooxml.Node {
+	run := newW("r")
+	if rPr := runProperties(spec.style, baseRPr); rPr != nil {
+		run.Children = append(run.Children, rPr)
+	}
+	appendRunText(run, spec.text)
+	return run
+}
+
 func runsToXML(runs []runSpec, baseRPr *ooxml.Node) []*ooxml.Node {
 	out := make([]*ooxml.Node, 0, len(runs))
 	for _, spec := range runs {
 		if spec.text == "" {
 			continue
 		}
-		run := newW("r")
-		if rPr := runProperties(spec.style, baseRPr); rPr != nil {
-			run.Children = append(run.Children, rPr)
+		out = append(out, runToNode(spec, baseRPr))
+	}
+	return out
+}
+
+// runsToXMLWithLinks 把带 link 的 run 包进 w:hyperlink。
+// resolver 返回 (外部关系 rId, 内部 anchor)；两者都为空时退化为普通 run。
+func runsToXMLWithLinks(runs []runSpec, baseRPr *ooxml.Node, resolver func(string) (string, string)) []*ooxml.Node {
+	out := make([]*ooxml.Node, 0, len(runs))
+	for _, spec := range runs {
+		if spec.text == "" {
+			continue
 		}
-		appendRunText(run, spec.text)
-		out = append(out, run)
+		run := runToNode(spec, baseRPr)
+		link := spec.style.link
+		if link == "" || resolver == nil {
+			out = append(out, run)
+			continue
+		}
+		id, anchor := resolver(link)
+		if id == "" && anchor == "" {
+			out = append(out, run)
+			continue
+		}
+		hyper := newW("hyperlink")
+		if id != "" {
+			hyper.SetAttr("r", "id", id)
+		} else {
+			hyper.SetAttr("w", "anchor", anchor)
+		}
+		hyper.Children = append(hyper.Children, run)
+		out = append(out, hyper)
 	}
 	return out
 }
@@ -104,7 +139,7 @@ func ensureIndent(pPr *ooxml.Node) *ooxml.Node {
 	return ind
 }
 
-func blocksToXML(blocks []blockSpec, pPrTemplate *ooxml.Node, baseRPr *ooxml.Node) []*ooxml.Node {
+func blocksToXML(blocks []blockSpec, pPrTemplate *ooxml.Node, baseRPr *ooxml.Node, resolver func(string) (string, string)) []*ooxml.Node {
 	out := make([]*ooxml.Node, 0, len(blocks))
 	for _, block := range blocks {
 		p := newW("p")
@@ -131,7 +166,11 @@ func blocksToXML(blocks []blockSpec, pPrTemplate *ooxml.Node, baseRPr *ooxml.Nod
 				p.Children = append(p.Children, prefixRun)
 			}
 		}
-		p.Children = append(p.Children, runsToXML(block.runs, baseRPr)...)
+		if resolver != nil {
+			p.Children = append(p.Children, runsToXMLWithLinks(block.runs, baseRPr, resolver)...)
+		} else {
+			p.Children = append(p.Children, runsToXML(block.runs, baseRPr)...)
+		}
 		out = append(out, p)
 	}
 	return out

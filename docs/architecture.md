@@ -1,4 +1,4 @@
-# 架构（v1.1）
+# 架构（v1.2）
 
 > 相关：[需求](requirements.md) · [API](api.md) · [开发](development.md)
 
@@ -92,6 +92,13 @@ values → 归一化 key
 - 段落写 `w:numPr`，不再输出 `• ` 文本前缀；
 - 新增 `numbering.xml` 时同时补关系与 Content-Type Override。
 
+### 4.4 超链接
+
+- HTML `<a href>` 在 run 上带 `link`；
+- 外部 URL → `w:hyperlink r:id`，并在部件 `.rels` 写 `TargetMode="External"`；
+- `#anchor` → `w:hyperlink w:anchor`；
+- 仅允许 http/https/mailto/tel；同一 part+URL 复用关系。
+
 ## 5. 多模板合并
 
 - 同名字段取第一个标签，合并锚点（带 templateId/templateName）；
@@ -118,8 +125,8 @@ data/
 
 ```text
 docgen                   TTY → serve(8787)；非 TTY → help
-docgen serve [--port]    Web + API
-docgen lint/schema/...   CLI（stdout 只输出 JSON）
+docgen serve [--port] [--host] [--token]   Web + API
+docgen lint/schema/...                     CLI（stdout 只输出 JSON）
 ```
 
 TTY 判定：`os.Stdout.Stat()` 的 `ModeCharDevice`。这样人双击/终端直接用会启动 Web，AI 子进程裸调不会挂起。
@@ -128,8 +135,10 @@ TTY 判定：`os.Stdout.Stat()` 的 `ModeCharDevice`。这样人双击/终端直
 
 - 原生 HTML/CSS/JS，无框架、无构建、无 npm；
 - `go:embed` 三个文件；
-- 页面：模板库（上传/多选/批量）、表单（Tab/长表单/富文本）；
-- 所有操作走本地 `/api`，下载用 Blob。
+- 页面：模板库（上传/多选/批量）、表单（Tab/长表单/富文本）、分组设置；
+- 分组：改名/排序/移动字段，存 localStorage，按模板 id 记忆；
+- 所有操作走本地 `/api`，下载用 Blob；
+- 设置 token 时，前端从 `?token=` 读取并加 `Authorization` 头。
 
 ## 9. 构建
 
@@ -141,6 +150,13 @@ make release                             # Linux + Windows + SHA256
 - 无 CGO、无外部 Go 依赖；
 - 单文件 6.9–7.0 MB，内嵌 Web；
 - 交叉编译 `GOOS/GOARCH` 即可。
+
+## 9.1 OpenAPI 与鉴权
+
+- `GET /api/openapi.json` 返回 OpenAPI 3.1（静态 map，无外部依赖）；
+- `serve --host 0.0.0.0 --token secret` 支持局域网；
+- `/api/health` 与 OpenAPI 开放，其余 `/api/*` 需要 Bearer token；
+- 单一 token，无用户体系；Web 通过 `?token=` 写入 localStorage。
 
 ## 10. 决策
 
@@ -155,8 +171,7 @@ make release                             # Linux + Windows + SHA256
 
 ## 11. 限制
 
-- 富文本链接是视觉样式，未写 `w:hyperlink`；
-- Tab 分组规则固定，暂不支持拖拽/改名/合并；
+- 分组布局存浏览器 localStorage，不跨设备同步；
 - 文本框、脚注、内容控件覆盖有限；
-- 无鉴权，只监听 127.0.0.1；
+- 鉴权为单一 Bearer token，无用户体系；
 - Windows 二进制未实机验证。

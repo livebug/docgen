@@ -213,6 +213,7 @@ type runStyle struct {
 	strike    bool
 	color     string
 	size      int // half-points
+	link      string
 }
 
 type runSpec struct {
@@ -230,7 +231,7 @@ type blockSpec struct {
 
 func styleEqual(a, b runStyle) bool {
 	return a.bold == b.bold && a.italic == b.italic && a.underline == b.underline &&
-		a.strike == b.strike && a.color == b.color && a.size == b.size
+		a.strike == b.strike && a.color == b.color && a.size == b.size && a.link == b.link
 }
 
 func pushRun(out *[]runSpec, text string, style runStyle) {
@@ -279,6 +280,7 @@ func inlineRuns(nodes []*htmlNode, style runStyle) []runSpec {
 			next := style
 			next.color = "0563C1"
 			next.underline = true
+			next.link = node.attrs["href"]
 			out = append(out, inlineRuns(node.children, next)...)
 		case "span", "font":
 			next := style

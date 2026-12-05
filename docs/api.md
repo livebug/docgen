@@ -1,7 +1,25 @@
-# HTTP API（v1.1）
+# HTTP API（v1.2）
 
 Base：`http://127.0.0.1:8787/api`  
 除文件下载外均为 JSON；错误统一 `{ ok:false, code, message, details? }`。
+
+## 鉴权
+
+`serve --token secret` 后，除 `/api/health` 与 `/api/openapi.json` 外都需要：
+
+```http
+Authorization: Bearer secret
+```
+
+Web 打开 `http://host:8787/?token=secret` 即可。
+
+## OpenAPI
+
+```http
+GET /api/openapi.json
+```
+
+返回 OpenAPI 3.1 文档（含上传、合并、渲染、错误结构）。
 
 ## 健康检查
 
@@ -10,7 +28,7 @@ GET /api/health
 ```
 
 ```json
-{ "ok": true, "service": "docgen", "version": "1.1.0", "templates": 2 }
+{ "ok": true, "service": "docgen", "version": "1.2.0", "templates": 2 }
 ```
 
 ## 上传模板
@@ -174,7 +192,8 @@ Content-Type: application/json
 ```
 
 - 图片支持 png/jpeg/gif，≤ 20 MB；宽高可选，默认宽 240 等比；
-- Web 编辑器会把图片转成 data URL 后提交。
+- Web 编辑器会把图片转成 data URL 后提交；
+- 富文本里的 `<a href="https://...">` 会写成真实 `w:hyperlink` 关系。
 
 多模板：
 
