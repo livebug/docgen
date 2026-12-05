@@ -10,7 +10,8 @@
 > - ✅ 多模板：勾选 2 个及以上，同名字段合并、一次填写、批量 zip 下载
 > - ✅ REST API：上传模板、模板列表、schema 合并、单/批量渲染下载
 > - ✅ CLI：`lint` / `inspect` / `types` / `render`
-> - ⏳ 表格 / 图片字段渲染、OpenAPI、MCP、单文件分发
+> - ✅ 离线单文件：Bun 编译，内嵌 Web + API，目标机无需 Bun/Node/Python
+> - ⏳ 表格 / 图片字段渲染、OpenAPI、MCP
 
 ![模板库](docs/screenshots/10-react-templates.png)
 
@@ -27,7 +28,7 @@
 - **TypeScript 全栈**：Bun + React 19 + Vite
 - core 无框架依赖：`fflate`（zip）+ `@xmldom/xmldom`（保留命名空间的 XML DOM）+ `node-html-parser`（富文本）
 - 前端复用同一份字段模型，表单值直接提交给本地 API
-- 分发目标：`bun build --compile` 单文件（Linux 实测 105 MB、Windows 111 MB），目标机零运行时安装
+- 离线分发：`bun build --compile` 单文件（Linux ~105 MB、Windows ~111 MB），内嵌 Bun 运行时与 Web，目标机零安装
 
 ### 关于富文本：为什么不用 altChunk
 
@@ -54,7 +55,27 @@ bun run dev:web
 
 打开 <http://127.0.0.1:5173>，拖入 `testdata/fixtures/basic.docx` 即可看到表单。
 
-> 生产构建：`bun run build:web`；API 侧后续直接托管 `web/dist` 并编译为单文件。
+## 离线内网使用
+
+Release 提供单文件可执行程序，**目标机不需要 Bun / Node / Python**，也不需要 `web/dist`：
+
+| 平台 | 文件 | 启动 |
+|---|---|---|
+| Windows x64 | `docgen-0.2.1-windows-x64.exe` | 双击 |
+| Linux x64 | `docgen-0.2.1-linux-x64` | `chmod +x && ./...` |
+
+打开 <http://127.0.0.1:8787> 即 Web 界面；API 同端口。换端口用 `PORT=9000 ./docgen-...`。
+
+自行构建：
+
+```bash
+bun run build:release
+# dist/docgen-<version>-linux-x64
+# dist/docgen-<version>-windows-x64.exe
+# dist/SHA256SUMS.txt
+```
+
+> 生产构建：`bun run build:web` 会把 Vite 产物内联成单 HTML；`bun run build:release` 生成离线单文件。
 
 ## CLI
 
@@ -151,8 +172,10 @@ src/
     docx/scan.ts        正文/表格/页眉页脚扫描、字段聚合
     docx/richtext.ts    HTML 子集 → OOXML
     docx/render.ts      回填引擎
-  server.ts             REST API（Bun.serve）
+  generated/            内联后的 Web 单文件（build:web 生成）
+  server.ts             REST API + 内嵌 Web（Bun.serve）
   cli.ts                CLI
+scripts/                build-web.ts / build-release.ts
 web/src/
   components/           TemplatesPage / FormPage / RichText / icons
   lib/                  API 客户端与前端类型
@@ -170,4 +193,4 @@ docs/                   需求、架构、API、开发指南、截图
 - M5 ✅：多文档勾选、同名字段复用、批量 zip（已实现）
 - M6：表格 / 图片字段、真正的 Word 编号列表
 - M7：OpenAPI、JSON Schema、capabilities、幂等、MCP
-- M8：Bun 单文件打包、离线分发、安全加固
+- M8 ✅：Bun 单文件打包、Web/API 内嵌、离线分发（安全加固后续）

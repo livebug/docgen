@@ -1,5 +1,20 @@
 # 变更记录
 
+## 0.2.1 — 2026-12-05
+
+### 新增
+
+- 离线单文件发行：Bun 运行时 + Web + API 打进一个可执行文件
+- `scripts/build-web.ts`：Vite 产物内联为单 HTML，写入 `src/generated/web-assets.ts`
+- `scripts/build-release.ts`：Linux / Windows 交叉编译 + SHA256SUMS
+- API 在 8787 直接托管内嵌 UI；单端口即可使用
+- 版本号集中到 `src/version.ts`
+
+### 验证
+
+- 在无 Bun/Node 的 `env -i` 环境启动 Linux 单文件，完成 UI 访问、上传、渲染、下载
+- Windows 二进制交叉编译通过（未在 Windows 实机启动）
+
 ## 0.2.0 — 2026-12-05
 
 ### 新增

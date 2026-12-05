@@ -146,6 +146,7 @@ template C scan ─┘
 - Web 只通过 `/api` 访问；Vite 开发服务器把 `/api` 代理到 8787。
 - 表单值以 `{ 字段key: 值 }` 平铺提交；富文本为 HTML 字符串。
 - 多模板渲染在服务端逐个 `renderDocx`，用 `fflate.zipSync` 打包；ZIP 文件名带 UTF-8 标志位。
+- **生产/单文件**：`scripts/build-web.ts` 把 Vite 产物内联成单个 HTML 写入 `src/generated/web-assets.ts`；`server.ts` 对非 `/api` 的 GET 直接返回该 HTML，因此 UI 与 API 同源、共用 8787 端口。`bun build --compile` 把该字符串与 Bun 运行时一起打进可执行文件。
 
 ## 8. 关键决策
 
@@ -183,3 +184,4 @@ template C scan ─┘
 - 页眉页脚支持；文本框、脚注、内容控件（部分）未覆盖。
 - 模板存内存，重启丢失；无鉴权，只监听 127.0.0.1。
 - 批量 zip 的中文文件名带 UTF-8 标志；Linux 旧版 `unzip` 可能显示乱码，但文件内容正确（Windows/7-Zip/Python 正常）。
+- 离线单文件约 105–111 MB（Bun 运行时占大头）；Windows 交叉编译产物尚未在 Windows 实机验证。

@@ -1,9 +1,9 @@
 # 本地 Word 模板填充工具 — 需求分析
 
-- 版本：v0.4
+- 版本：v0.5
 - 日期：2026-12-05
-- 状态：MVP 已落地：TS core + CLI + REST API + React Web，端到端可用
-- 变更：v0.1 初稿 → v0.2 无前缀/中文/富文本/Tab/CLI → v0.3 Go 单文件 → v0.4 技术栈改为 TS 全栈（Bun + React + Vite）；富文本改为原生 HTML→OOXML（altChunk 实测被 LibreOffice 忽略）；Web/API/CLI 打通
+- 状态：MVP + 离线单文件已落地；表格/图片字段与 OpenAPI 待做
+- 变更：v0.1 初稿 → v0.2 无前缀/中文/富文本/Tab/CLI → v0.3 Go 单文件 → v0.4 技术栈改为 TS 全栈（Bun + React + Vite）；富文本改为原生 HTML→OOXML（altChunk 实测被 LibreOffice 忽略）；Web/API/CLI 打通 → v0.5 离线单文件（Bun 运行时 + Web + API 内嵌）
 
 ---
 
@@ -589,10 +589,10 @@ CLI ───►│          │
 ### 13.3 可移植落点
 
 - 开发期：API（Bun.serve，8787）+ Web（Vite，5173，代理 `/api`）。
-- 生产：Vite 构建静态资源，由 Bun 服务托管；`bun build --compile` 打成单文件。
+- 生产：Vite 产物内联为单 HTML，API 在 8787 同时托管 UI；`bun build --compile` 把 Bun 运行时 + Web + API 打成单文件。
 - 无系统依赖：不调用 LibreOffice/Word；图片后续只处理 PNG/JPEG/GIF。
-- 版本可查：`bun run cli version --json`；后续 `/api/capabilities` 同步。
-- 发行物：Bun 单文件（三平台交叉编译）+ Dockerfile + 一键启动文档。
+- 版本可查：`bun run cli version --json`；`/api/health` 同步。
+- 发行物：`dist/docgen-<version>-linux-x64` / `docgen-<version>-windows-x64.exe` + SHA256SUMS。
 
 ---
 
@@ -632,7 +632,7 @@ CLI ───►│          │
 | M5 ✅ | 多文档合并 + 批量 zip | 两份同名字段模板复用、下载 zip，浏览器 E2E 通过 |
 | M6 ◐ | 富文本/列表已做；表格/图片/标题待完善 | 富文本 fixture 通过 |
 | M7 ◐ | REST 上传/列表/渲染已做；OpenAPI/Schema/MCP 待做 | curl 走通 |
-| M8 | 单文件打包/移植/安全/文档 | 待做 |
+| M8 ✅ | 单文件打包/移植/安全/文档 | Linux/Windows 单文件编译；API+Web 内嵌；无 Bun 环境验证通过 |
 
 ---
 
@@ -660,5 +660,6 @@ CLI ───►│          │
 - ✅ REST：`POST /api/templates`、`GET /api/templates`、`POST /api/renders`、健康检查。
 - ✅ Web（React + TS）：上传、模板库、书签 Tab/长表单切换、富文本工具栏、生成下载。
 - ✅ 多模板：卡片勾选、`POST /api/schemas/merge` 合并 schema、同名字段复用、批量渲染 zip。
+- ✅ 离线单文件：Vite 产物内联、Bun compile 打包；无 Bun 的 clean env 下启动、上传、渲染、下载验证通过。
 - ✅ 验证：29 个单测；Puppeteer 浏览器 E2E（单模板 + 多模板）；LibreOffice 转 PDF 版式检查。
 - ⏳ 下一步：M4 自定义布局、M6 表格/图片字段、M7 OpenAPI/Schema/MCP、M8 单文件打包。

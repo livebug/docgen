@@ -4,6 +4,8 @@ import { zipSync } from 'fflate';
 import { renderDocx } from './core/docx/render.ts';
 import { scanDocx } from './core/docx/scan.ts';
 import { mergeScans } from './core/merge.ts';
+import { WEB_INDEX_HTML } from './generated/web-assets.ts';
+import { VERSION } from './version.ts';
 import type { FieldType, ScanResult } from './core/types.ts';
 import { isEmptyValue, normalizeValueMap } from './core/values.ts';
 
@@ -190,7 +192,7 @@ const server = Bun.serve({
     if (method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 
     if (url.pathname === '/api/health') {
-      return json({ ok: true, service: 'docgen', version: '0.2.0-dev', templates: templates.size });
+      return json({ ok: true, service: 'docgen', version: VERSION, templates: templates.size });
     }
     if (url.pathname === '/api/templates' && method === 'POST') return handleUpload(req);
     if (url.pathname === '/api/templates' && method === 'GET') {
@@ -208,6 +210,15 @@ const server = Bun.serve({
         templates.delete(match[1]);
         return json({ ok: true });
       }
+    }
+
+    if (url.pathname === '/favicon.ico') {
+      return new Response(null, { status: 204, headers: cors });
+    }
+    if (!url.pathname.startsWith('/api') && method === 'GET') {
+      return new Response(WEB_INDEX_HTML, {
+        headers: { 'Content-Type': 'text/html; charset=utf-8' },
+      });
     }
 
     return fail(404, 'NOT_FOUND', '接口不存在');

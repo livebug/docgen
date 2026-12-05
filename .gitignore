@@ -8,3 +8,7 @@ data/
 tmp/
 *.log
 .DS_Store
+
+# IDE workspace
+*.code-workspace
+.vscode/

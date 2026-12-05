@@ -30,7 +30,7 @@ GET /api/health
 ```
 
 ```json
-{ "ok": true, "service": "docgen", "version": "0.2.0-dev", "templates": 3 }
+{ "ok": true, "service": "docgen", "version": "0.2.1", "templates": 3 }
 ```
 
 ## 上传模板

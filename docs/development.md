@@ -72,18 +72,33 @@ pdftotext /tmp/check/filled.pdf - | head -40
 
 重点看：值是否落在正确位置、原字体/标题/表格/页眉是否保留、富文本的加粗/列表是否还在、Word 打开是否报“内容有问题”。
 
-## 发布（规划）
-
-当前是开发服务器。目标发行方式：
+## 离线构建与发布
 
 ```bash
-bun run build:web
-bun build --compile src/server.ts --outfile dist/docgen
+bun run build:release
 ```
 
-- 单文件内嵌 `web/dist` 与依赖，目标机零运行时安装；
-- Linux/Windows 交叉编译已实测可行（体积约 105–111 MB）；
-- 生产模式还需要：静态资源托管、持久化、鉴权、日志。
+产物：
+
+```text
+dist/docgen-<version>-linux-x64
+dist/docgen-<version>-windows-x64.exe
+dist/SHA256SUMS.txt
+```
+
+构建流程：
+
+1. `scripts/build-web.ts`：跑 Vite，把 JS/CSS 内联成单个 HTML，写入 `src/generated/web-assets.ts`；
+2. `scripts/build-release.ts`：`bun build --compile` 分别编译 Linux/Windows，Bun 运行时 + Web + API 全部打进单文件；
+3. 生成 SHA256SUMS。
+
+说明：
+
+- `src/generated/web-assets.ts` **已提交**，所以 `bun run dev:api` 无需先构建也能服务 UI；改完前端后要重新 `bun run build:web`。
+- API 在 `8787` 直接托管内嵌 UI；Vite `5173` 只用于开发热更新。
+- 目标机不需要 Bun/Node/Python，也不需要 `web/dist`。
+- Linux 二进制已在无 Bun 的 `env -i` 环境验证；Windows 为交叉编译，尚未实机启动验证。
+- 仍待补：持久化、鉴权、日志、崩溃恢复。
 
 ## 常见问题
 

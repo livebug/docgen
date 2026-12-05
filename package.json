@@ -1,6 +1,6 @@
 {
   "name": "docgen",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "本地优先的 Word 模板填充工具：占位符解析、表单、回填、批量导出",
   "private": true,
   "license": "UNLICENSED",
@@ -12,11 +12,12 @@
   "scripts": {
     "dev:api": "bun run src/server.ts",
     "dev:web": "vite",
-    "build:web": "vite build",
+    "build:web": "bun run scripts/build-web.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
     "check": "bun run typecheck && bun test",
-    "cli": "bun run src/cli.ts"
+    "cli": "bun run src/cli.ts",
+    "build:release": "bun run scripts/build-release.ts"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
