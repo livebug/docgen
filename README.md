@@ -1,0 +1,145 @@
+# docgen
+
+本地优先的 Word 模板填充工具：把带 `{{字段名}}` / `{{字段名：类型}}` 占位符的 `.docx` 自动变成表单，填写后原地回填。
+
+- **Web**：启动后浏览器操作，适合人用。
+- **CLI**：JSON 输入输出，适合 AI Agent / 脚本。
+- **单文件**：Go 编译，内嵌 Web + API，目标机不需要任何运行时。
+
+版本：**v1.0.0**（clean-room 重写）
+
+![模板库](docs/screenshots/10-templates.png)
+
+![表单](docs/screenshots/11-form.png)
+
+![生成的 Word（LibreOffice 验证）](docs/screenshots/13-render-result.png)
+
+## 特性
+
+- 占位符：中文、无前缀、类型可选、跨 run、表格内、页眉页脚、同名去重
+- 类型：字符串 / 段落 / 富文本 / 数字 / 日期 / 单选 / 多选 / 布尔 / 列表 / 表格 / 图片 / 标题
+- 回填：保持原字体、标题、页眉页脚；富文本支持粗/斜/下划线/颜色/列表/链接
+- 多模板：同名字段合并、类型冲突检测、一次填写、批量 zip
+- 持久化：模板与解析结果存 JSON 索引 + 文件，重启不丢
+- 单文件：Linux / Windows，约 6.6 MB，无 Go / Node / Python 依赖
+
+## 快速开始
+
+```bash
+make build
+./dist/docgen            # TTY：启动 Web；非 TTY：打印 help
+./dist/docgen serve      # 显式启动 Web + API
+```
+
+打开 <http://127.0.0.1:8787>。
+
+- 双击 exe / 终端直接运行：自动启动 Web；
+- AI / 脚本无终端调用：只打印 help，不会挂起；
+- `serve` 永远启动服务，`help` 永远打印帮助。
+
+数据默认存 `./data`，可用 `--data-dir` 或 `DOCGEN_DATA_DIR` 指定。
+
+## CLI（AI 主入口）
+
+```bash
+# 字段与警告
+docgen lint template.docx --json
+
+# values 的 JSON Schema
+docgen schema --template template.docx --json
+
+# 渲染
+docgen render --template template.docx \
+              --values values.json --out filled.docx --json
+
+# 批量
+docgen render --template a.docx --template b.docx \
+              --values values.json --out batch.zip --json
+
+# stdin / 只校验
+docgen render --template a.docx --values - --dry-run
+```
+
+约定：
+
+- stdout 只输出 JSON；日志走 stderr
+- 错误也是 JSON：`{ ok:false, code, message, details }`
+- 退出码：`0` 成功、`2` 参数、`3` 校验/冲突、`4` 解析、`5` IO
+- 只吃文件路径，不依赖模板库/数据库
+
+## Web
+
+```bash
+docgen serve --port 8787
+```
+
+- 拖拽上传多个 `.docx`
+- 书签 Tab / 单页长表单切换
+- 富文本工具栏
+- 勾选多个模板 → 同名合并 → 一次填写 → zip
+- 模板与解析结果持久化，重启后仍在
+
+## HTTP API
+
+```bash
+curl -X POST http://127.0.0.1:8787/api/templates -F "files=@template.docx"
+curl http://127.0.0.1:8787/api/templates
+curl -X POST http://127.0.0.1:8787/api/schemas/merge \
+  -H 'Content-Type: application/json' -d '{"templateIds":["<id1>","<id2>"]}'
+curl -X POST http://127.0.0.1:8787/api/renders \
+  -H 'Content-Type: application/json' \
+  -d '{"templateIds":["<id1>","<id2>"],"values":{...}}' -o out.zip
+```
+
+完整契约见 [docs/api.md](docs/api.md)。
+
+## 构建与测试
+
+```bash
+go test ./...
+go vet ./...
+make release    # Linux + Windows 单文件 + SHA256SUMS
+```
+
+产物：
+
+```text
+dist/docgen-1.0.0-linux-x64
+dist/docgen-1.0.0-windows-x64.exe
+dist/SHA256SUMS.txt
+```
+
+## 目录
+
+```text
+cmd/docgen/          入口：TTY 检测 / serve / CLI
+internal/
+  placeholder/       占位符语法、类型词表
+  ooxml/             docx zip、XML DOM
+  docx/              扫描、段落/run、富文本、回填
+  merge/             多模板合并
+  schema/            values JSON Schema
+  store/             JSON 索引 + 文件持久化
+  server/            HTTP API + 内嵌 Web
+  cli/               命令
+  format/            日期/数字格式化
+web/                 原生 HTML/CSS/JS（go:embed，无构建）
+testdata/fixtures/   测试 docx
+docs/                需求、架构、API、开发、变更
+```
+
+## 文档
+
+- [需求](docs/requirements.md)
+- [架构](docs/architecture.md)
+- [API](docs/api.md)
+- [开发](docs/development.md)
+- [变更](docs/CHANGELOG.md)
+
+## 限制
+
+- 表格 / 图片字段只解析不渲染（v1.1）
+- 列表用 `•` / 序号文本，不是 Word 原生编号
+- 链接为视觉样式，未写 `w:hyperlink`
+- 无鉴权，仅监听 `127.0.0.1`
+- Windows 二进制已交叉编译，未在 Windows 实机验证

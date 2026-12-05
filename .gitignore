@@ -1,0 +1,7 @@
+/data/
+/dist/
+/tmp/
+*.log
+.DS_Store
+*.code-workspace
+.vscode/
