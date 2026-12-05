@@ -1,9 +1,9 @@
 # 本地 Word 模板填充工具 — 需求分析
 
-- 版本：v0.3
-- 日期：2026-12-04
-- 状态：M1（解析器 + CLI）已落地；渲染 / Web / API 按里程碑推进
-- 变更：v0.1 初稿 → v0.2 取消 `V_` 前缀、支持中文占位符、明确富文本、Tab 自动拆分 + 可自定义、新增 CLI 与 AI 友好接口 → v0.3 技术栈定为 Go 标准库单文件、拼写纠正规则细化、M1 完成
+- 版本：v0.4
+- 日期：2026-12-05
+- 状态：MVP 已落地：TS core + CLI + REST API + React Web，端到端可用
+- 变更：v0.1 初稿 → v0.2 无前缀/中文/富文本/Tab/CLI → v0.3 Go 单文件 → v0.4 技术栈改为 TS 全栈（Bun + React + Vite）；富文本改为原生 HTML→OOXML（altChunk 实测被 LibreOffice 忽略）；Web/API/CLI 打通
 
 ---
 
@@ -190,7 +190,7 @@
 ### FR-15 可移植性（P0）
 
 - 单进程 `docgen serve` 同时提供 Web、API、静态资源；无外网依赖（字体/CDN 全本地）。
-- 分发方式：**单个可执行文件**（主方式，`go build` 交叉编译）/ Docker 镜像 / 源码构建。
+- 分发方式：**单个可执行文件**（主方式，`bun build --compile` 交叉编译）/ Docker 镜像 / 源码构建。
 - 数据目录可整体拷走即迁移；提供 `docgen selfcheck` 检查端口、数据目录、字体。
 - Windows/macOS/Linux 均可运行；无系统级原生依赖。
 
@@ -545,18 +545,20 @@ CLI 路径完全复用同一内核：`lint/ inspect → schema → render`。
 
 ### 13.1 分层（一个内核，三个入口）
 
-```
-cmd/docgen/             单入口；后续子命令 serve / render / schema
-internal/
-  placeholder/          语法、类型词表、拼写纠正（已实现）
-  ooxml/                ZIP + 保留命名空间前缀的 XML DOM（已实现）
-  docx/                 段落/表格/页眉页脚扫描、字段聚合（已实现）
-  cli/                  lint / inspect / types / version（已实现）
-  render/               回填引擎（M2）
-  store/                JSON 索引 + 文件目录
-  httpapi/              REST 路由 + OpenAPI
-web/                    embed 的静态页面（原生 JS，无 npm 构建）
-testdata/fixtures/      真实 docx 样例
+```text
+src/
+  placeholder.ts        语法、类型词表、拼写纠正
+  docx/zip.ts           docx 解包/打包（fflate）
+  docx/xml.ts           保留命名空间前缀的 XML DOM（xmldom）
+  docx/text.ts          段落文本与 run 区间
+  docx/scan.ts          正文/表格/页眉页脚扫描、字段聚合
+  docx/richtext.ts      HTML 子集 → OOXML
+  docx/render.ts        回填引擎
+  server.ts             REST API（Bun.serve）
+  cli.ts                lint / inspect / types / render
+web/src/                React 19 + Vite 前端
+test/                   Bun 测试
+testdata/fixtures/      真实 docx 样例 + 生成脚本
 ```
 
 ```
@@ -566,51 +568,55 @@ API ───►│  core    │──► docx 解析/渲染
 CLI ───►│          │
         └──────────┘
               │
-        data/（JSON 索引 + 文件）
+        后续：data/（JSON 索引 + 文件）
 ```
 
-### 13.2 技术栈（已定）
+### 13.2 技术栈（已定，v0.4 调整）
 
-**Go 1.24 + 标准库**，前端原生 HTML/CSS/JS（`embed` 进二进制）。
+**TypeScript 全栈：Bun + React 19 + Vite**，core 不依赖框架，浏览器/服务端可复用。
 
 理由（按优先级）：
 
-1. **内网分发**：一个静态可执行文件，目标机器零依赖，不需要安装 Python/Node/第三方库；Windows/macOS/Linux 交叉编译。
-2. **零运行时依赖**：docx 本质是 zip + XML，`archive/zip` + `encoding/xml` 足够；自研保留前缀的 XML DOM，避免第三方库破坏 Word 命名空间。
-3. **单内核三入口**：`lint/render/schema` 与 `serve` 共用同一份解析/渲染代码。
-4. **安全面小**：没有包管理器、没有运行时插件，内网审计容易。
+1. **一套语言**：解析、渲染、API、CLI、Web 全部 TS，字段模型/类型/校验规则共享，AI 对接与二次开发成本低。
+2. **内网分发**：`bun build --compile` 单文件，目标机零运行时安装；实测 Linux 105 MB、Windows 111 MB（空壳），跨平台可编译。
+3. **core 同构**：同一次解析结果直接驱动表单与回填；后续可在浏览器本地生成 docx。
+4. **生态可控**：`fflate` 处理 zip、`@xmldom/xmldom` 保留命名空间前缀、`node-html-parser` 解析富文本，依赖数量少且都可打包进单文件。
 
-取舍：不引入 python-docx/docxtpl 这类成熟库，OOXML 细节（run 拆分、表格/列表复制、图片 relationship）要自己写，由 fixture + 单测兜底。
+取舍：单文件比 Go 方案（3.6 MB）大；构建期需要 npm 依赖，但运行期无外部依赖。
+
+**富文本方案（实测结论）**：不采用 `w:altChunk`。HTML 部件 + altChunk 在 LibreOffice 25.2 转 PDF 时整段内容消失，且只能块级、仅 Word 兼容；改用受控子集的原生 HTML→OOXML（段落、粗/斜/下划线/删除线、颜色、列表、链接），保证 WPS/LibreOffice 与后续 AI 处理可见。
 
 ### 13.3 可移植落点
 
-- 单进程：`docgen serve` 同时服务 SPA、API、文件下载。
-- 数据目录：`--data-dir` / `DOCGEN_DATA_DIR`，默认 `./data`；JSON 索引 + 文件，拷走即迁移。
-- 无系统依赖：不调用 LibreOffice/Word；图片只处理 PNG/JPEG/GIF（标准库）。
-- 版本可查：`docgen version --json`；`/api/capabilities` 同步。
-- 发行物：`go build` 单文件（三平台交叉编译）+ Dockerfile + 一键启动文档。
+- 开发期：API（Bun.serve，8787）+ Web（Vite，5173，代理 `/api`）。
+- 生产：Vite 构建静态资源，由 Bun 服务托管；`bun build --compile` 打成单文件。
+- 无系统依赖：不调用 LibreOffice/Word；图片后续只处理 PNG/JPEG/GIF。
+- 版本可查：`bun run cli version --json`；后续 `/api/capabilities` 同步。
+- 发行物：Bun 单文件（三平台交叉编译）+ Dockerfile + 一键启动文档。
 
 ---
 
 ## 14. 决策记录与待确认
 
-### 14.1 已确认（2026-12-04）
+### 14.1 已确认（2026-12-05 更新）
 
 1. 占位符**无前缀**，支持中文，如 `{{任务单号}}` / `{{背景：富文本}}`。
 2. 类型识别靠类型词表；字段名允许含冒号。
 3. "复杂段落"实现为**富文本**（加粗/列表/链接等）；`段落`保留为多行纯文本。
 4. Tab 布局：大字段（段落/富文本/列表/表格/图片）各自占 Tab，小控件集中一页；分组可自定义。
 5. 需要 Web + REST + CLI 三入口；API 面向 AI 优化；整体可移植、可分发包。
-6. 技术栈：**Go + 标准库**，单文件分发；前端原生 JS 内嵌，不引入 npm 构建。
+6. 技术栈：**TypeScript 全栈**（Bun + React + Vite）；Web/API/CLI 共用 TS core；分发目标 Bun 单文件。
 7. 测试 fixture 已生成：`basic.docx` / `advanced.docx`（含拆分 run、表格、列表、图片、页眉页脚、重复字段、拼写错误、空占位符）。
+8. 富文本：**原生 HTML→OOXML**；altChunk 仅记录为 Word-only 实验，不进入主链路。
+9. MVP 已落地：React Web 填写、API 渲染下载、CLI 渲染；LibreOffice 与浏览器端到端验证通过。
 
 ### 14.2 待确认
 
-1. **摘要**：也改为富文本，还是保持多行纯文本（当前按"段落"）？
-2. **真实模板**：fixture 之外，能否提供 1~2 份真实业务 docx？（更早暴露合并单元格、文本框、内容控件等）
-3. **AI 接入形态**：只需要 REST + JSON Schema + llms.txt，还是也要内置 MCP Server（P2）？
+1. **真实模板**：fixture 之外，能否提供 1~2 份真实业务 docx？（合并单元格、文本框、内容控件只有真文档能暴露）
+2. **表格 / 图片字段**：优先哪个？（M6 计划先表格后图片）
+3. **AI 接入形态**：REST + JSON Schema + llms.txt 够用，还是要内置 MCP Server？
 4. **鉴权**：只本机免鉴权即可，还是要预留 Token/局域网访问？
-5. **日期默认格式**：`2026年12月4日` 可以吗（可字段级覆盖）？
+5. **摘要**：保持多行纯文本，还是也升级为富文本？
 
 ---
 
@@ -618,15 +624,15 @@ CLI ───►│          │
 
 | 阶段 | 内容 | 验收 |
 |---|---|---|
-| M0 ✅ | 冻结需求、技术栈、测试 docx | 本文件 v0.3 + fixtures（2026-12-04） |
-| M1 ✅ | 解析器 + `lint/inspect` CLI + 单测 | 已完成（2026-12-04）：5 字段 + 表格/列表/图片/页眉页脚/拆分 run 全部通过 |
-| M2 | 渲染内核（字符串/段落/日期/数字）+ `render` CLI | 命令行端到端生成正确 docx |
-| M3 | Web：上传、模板列表、单页长表单、下载 | 浏览器完整走通 |
-| M4 | Tab 自动分组 + 自定义布局 | 拖动/改名持久化，切换不丢值 |
+| M0 ✅ | 冻结需求、技术栈、测试 docx | 本文件 v0.4 + fixtures（2026-12-05） |
+| M1 ✅ | TS core：解析器 + `lint/inspect` + 单测 | 19 个用例通过；跨 run/表格/页眉页脚正确 |
+| M2 ✅ | 回填：字符串/段落/日期/数字 + 富文本 | CLI 渲染通过；LibreOffice 打开版式正确 |
+| M3 ✅ | Web：上传、模板库、Tab/长表单、生成下载 | React MVP + 浏览器 E2E 通过 |
+| M4 ◐ | Tab 自动分组已做；拖拽/改名/合并待做 | 自动规则验收通过 |
 | M5 | 多文档合并 + 批量 zip | 两份模板同字段复用验收 |
-| M6 | 高级类型：富文本/列表/表格/图片/标题 | 每类 fixture 渲染通过 |
-| M7 | REST + OpenAPI + JSON Schema + capabilities + 错误码 | curl 三步调用走通 |
-| M8 | 打包/移植/安全/文档 | 单文件或 Docker 一键启动 |
+| M6 ◐ | 富文本/列表已做；表格/图片/标题待完善 | 富文本 fixture 通过 |
+| M7 ◐ | REST 上传/列表/渲染已做；OpenAPI/Schema/MCP 待做 | curl 走通 |
+| M8 | 单文件打包/移植/安全/文档 | 待做 |
 
 ---
 
@@ -644,11 +650,14 @@ CLI ───►│          │
 
 ---
 
-## 17. 实现进度（2026-12-04）
+## 17. 实现进度（2026-12-05，TS 版）
 
 - ✅ 占位符语法：无前缀、中文、全/半角冒号、可选类型、字段名含冒号消歧、拼写纠正。
-- ✅ docx 扫描：zip 安全读取、保留前缀的 XML DOM、正文/表格/页眉/页脚/脚注、run 拆分、章节识别。
+- ✅ docx 扫描：fflate 解包、xmldom 保留前缀、正文/表格/页眉/页脚/脚注、run 拆分、章节识别。
 - ✅ 字段聚合：同名去重、类型升级/冲突告警、锚点（段落/表格路径/上下文/章节）。
-- ✅ CLI：`lint` / `inspect` / `types` / `version`，支持 `--json`、`--strict`、稳定退出码。
-- ✅ fixtures：`basic.docx`、`advanced.docx` + 生成脚本；Go 单测覆盖。
-- ⏳ 下一步 M2：渲染内核（文本/段落/日期）→ `docgen render`。
+- ✅ 回填：字符串/日期/数字/段落（多行）/富文本（粗斜下划线、颜色、列表、链接视觉）；页眉页脚回填。
+- ✅ CLI：`lint` / `inspect` / `types` / `render`，`--json`、稳定退出码。
+- ✅ REST：`POST /api/templates`、`GET /api/templates`、`POST /api/renders`、健康检查。
+- ✅ Web（React + TS）：上传、模板库、书签 Tab/长表单切换、富文本工具栏、生成下载。
+- ✅ 验证：22 个单测；Puppeteer 浏览器 E2E；LibreOffice 转 PDF 版式检查。
+- ⏳ 下一步：M4 自定义布局、M5 多文档合并、M6 表格/图片字段、M7 OpenAPI/Schema/MCP、M8 单文件打包。
