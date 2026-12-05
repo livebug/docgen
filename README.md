@@ -145,6 +145,9 @@ docs/                需求、架构、API、开发、变更
 
 - [需求](docs/requirements.md)
 - [架构](docs/architecture.md)
+- [开发设计说明书](docs/design-spec.md) · [PDF](docs/design-spec.pdf)
+- [开发单元测试说明书](docs/unit-test-spec.md) · [PDF](docs/unit-test-spec.pdf)
+- [具体案例：表格内变量替换](docs/cases/table-vars-case.md) · [PDF](docs/cases/table-vars-case.pdf)
 - [API](docs/api.md)
 - [开发](docs/development.md)
 - [变更](docs/CHANGELOG.md)
