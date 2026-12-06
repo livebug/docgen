@@ -1,6 +1,6 @@
-# docgen 需求（v1.4）
+# docgen 需求（v1.5）
 
-- 版本：1.4.0
+- 版本：1.5.0
 - 日期：2026-12-06
 - 定位：本地优先的 Word 模板填充工具
 - 形态：**单二进制**（Go 内核 + 内嵌 Web），CLI 与 Web 双入口
@@ -93,7 +93,10 @@
 - 移动端（<860px）侧栏折叠到顶部；
 - 侧栏支持模板名搜索、匹配计数、全选过滤结果；
 - Appbar 提供「AI 接入」「接口」弹窗，命令可复制，不跳页；
-- 空状态提供上传/AI/接口快捷入口。
+- 空状态提供上传/AI/接口快捷入口；
+- Appbar「文档」在页内打开离线文档层：左侧目录、右侧渲染 Markdown；
+- 文档内 `.md` 链接在文档层内切换，外部链接不请求网络；
+- 文档与截图全部编译进二进制，断网可浏览。
 
 ### 5.1 书签 Tab
 
@@ -158,6 +161,14 @@ docgen help
 - 项目指令：`AGENTS.md`；
 - 原则：CLI-first、无 MCP、先 lint/schema、再 dry-run/render，检查 `placeholdersLeft`。
 
+## 8.3 离线文档
+
+- `content` 嵌入 README/docs/案例/发布记录/Skills 与截图；
+- `internal/docs` 提供目录、Markdown、渲染 HTML；
+- 图片转 data URI，不发外部请求；
+- `GET /api/docs`、`GET /api/docs/{id}`；
+- Web「文档」层直接展示，不跳转。
+
 ## 9. API
 
 见 [api.md](api.md)。核心：
@@ -174,7 +185,7 @@ docgen help
 
 | 维度 | 要求 |
 |---|---|
-| 体积 | Linux 7.2 MB / Windows 7.3 MB |
+| 体积 | Linux 8.5 MB / Windows 8.7 MB |
 | 内存 | 服务 ~16 MB；CLI ~11 MB |
 | 启动 | CLI 2–5 ms |
 | 平台 | Linux / Windows x64（交叉编译） |
@@ -205,4 +216,5 @@ docgen help
 | v1.2 ✅ | Tab 改名/排序/移动字段、真实超链接、OpenAPI、Bearer token、局域网监听 |
 | v1.3 ✅ | 单页工作台：左侧模板/配置，右侧填写，取消模板页/表单页跳转 |
 | v1.4 ✅ | 页面搜索/帮助弹窗、接口说明、AI 接入说明、Skills 包 |
-| v1.5 | 用户体系、跨设备布局同步、文本框/脚注覆盖 |
+| v1.5 ✅ | 离线内嵌文档/截图、Web 内文档层、Markdown 源码切换 |
+| v1.6 | 用户体系、跨设备布局同步、文本框/脚注覆盖 |

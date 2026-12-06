@@ -6,7 +6,7 @@
 - **CLI**：JSON 输入输出，适合 AI Agent / 脚本。
 - **单文件**：Go 编译，内嵌 Web + API，目标机不需要任何运行时。
 
-版本：**v1.4.0**（单页工作台 + AI/接口文档 + Skills）
+版本：**v1.5.0**（离线内嵌文档 + 单页工作台）
 
 ![单页工作台](docs/screenshots/10-templates.png)
 
@@ -19,6 +19,8 @@
 ![自定义分组](docs/screenshots/18-layout.png)
 
 ![AI 接入弹窗](docs/screenshots/20-ai-help.png)
+
+![离线文档](docs/screenshots/21-docs.png)
 
 ![生成的 Word（LibreOffice 验证）](docs/screenshots/13-render-result.png)
 
@@ -33,9 +35,10 @@
 - 集成：`/api/openapi.json`、可选 Bearer token、`--host 0.0.0.0` 局域网访问
 - 工作台：左侧模板/上传/多选，右侧直接切换表单；不再有模板页/表单页跳转
 - 页面：模板搜索、AI 接入/接口弹窗、空状态快捷入口、复制命令
+- 离线文档：Markdown/截图编译进二进制，Web 内直接浏览，不跳转外部链接
 - 多模板：同名字段合并、类型冲突检测、一次填写、批量 zip
 - 持久化：模板与解析结果存 JSON 索引 + 文件，重启不丢
-- 单文件：Linux 7.2 MB / Windows 7.3 MB，无 Go / Node / Python 依赖
+- 单文件：Linux 8.5 MB / Windows 8.7 MB，无 Go / Node / Python 依赖
 
 ## 快速开始
 
@@ -121,8 +124,8 @@ make release    # Linux + Windows 单文件 + SHA256SUMS
 产物：
 
 ```text
-dist/docgen-1.4.0-linux-x64
-dist/docgen-1.4.0-windows-x64.exe
+dist/docgen-1.5.0-linux-x64
+dist/docgen-1.5.0-windows-x64.exe
 dist/SHA256SUMS.txt
 ```
 

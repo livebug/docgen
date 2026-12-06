@@ -79,6 +79,10 @@ const state = {
   layoutDraft: null,
   templateQuery: '',
   version: '',
+  docsList: null,
+  docsDoc: null,
+  docsRaw: false,
+  docsSearch: '',
   toastTimer: null
 };
 
@@ -131,6 +135,7 @@ function appbar() {
       <a href="#" data-action="home">模板库</a>
     </nav>
     <div class="appbar-right">
+      <button class="top-link" data-action="docs-open">${icon('doc', 'icon-sm')}文档</button>
       <button class="top-link" data-action="help-ai">${icon('sparkle', 'icon-sm')}AI 接入</button>
       <button class="top-link" data-action="help-api">${icon('terminal', 'icon-sm')}接口</button>
       <span class="pill">Go 内核</span>
@@ -220,6 +225,128 @@ function openAPIHelp() {
       <p class="help-link"><a href="/api/openapi.json" target="_blank" rel="noreferrer">打开 OpenAPI JSON</a> · <a href="https://github.com/livebug/docgen/blob/main/docs/api.md" target="_blank" rel="noreferrer">接口说明</a></p>
     </div>
     <div class="modal-foot"><button class="btn btn-primary" data-close-modal>关闭</button></div>`);
+}
+
+async function openDocs() {
+  if (!state.docsList) {
+    try {
+      const data = await getJSON('/api/docs');
+      state.docsList = data.docs || [];
+    } catch (err) {
+      toast(err.message);
+      return;
+    }
+  }
+  renderDocsOverlay();
+  if (!state.docsDoc && state.docsList.length) {
+    loadDoc(state.docsList[0].id);
+  }
+}
+
+function closeDocs() {
+  $('#docs-root').innerHTML = '';
+}
+
+function docsGroups() {
+  const groups = [];
+  const map = new Map();
+  for (const doc of state.docsList || []) {
+    if (!map.has(doc.group)) {
+      map.set(doc.group, []);
+      groups.push(doc.group);
+    }
+    map.get(doc.group).push(doc);
+  }
+  return groups.map((name) => ({ name, docs: map.get(name) }));
+}
+
+function docsNavHTML() {
+  const q = state.docsSearch.trim().toLowerCase();
+  const groups = docsGroups();
+  return groups.map((group) => {
+    const docs = group.docs.filter((d) => !q || d.title.toLowerCase().includes(q) || d.path.toLowerCase().includes(q));
+    if (!docs.length) return '';
+    return `<div class="docs-group"><p>${esc(group.name)}</p>${docs.map((d) => `
+      <button class="docs-item ${state.docsDoc && state.docsDoc.id === d.id ? 'active' : ''}" data-doc-id="${esc(d.id)}">
+        <span>${esc(d.title)}</span><small>${esc(d.path)}</small>
+      </button>`).join('')}</div>`;
+  }).join('') || `<p class="docs-empty">没有匹配文档</p>`;
+}
+
+function refreshDocsNav() {
+  const nav = document.querySelector('#docs-root .docs-nav-list');
+  if (nav) nav.innerHTML = docsNavHTML();
+}
+
+function renderDocsOverlay() {
+  const list = state.docsList || [];
+  const doc = state.docsDoc;
+  const article = doc ? `
+    <div class="docs-article-head">
+      <div>
+        <h1>${esc(doc.title)}</h1>
+        <p>${esc(doc.path)} · 内嵌离线文档</p>
+      </div>
+      <button class="btn btn-ghost" data-action="docs-raw">${state.docsRaw ? '渲染视图' : 'Markdown 源码'}</button>
+    </div>
+    ${state.docsRaw
+      ? `<pre class="docs-raw">${esc(doc.markdown)}</pre>`
+      : `<div class="markdown">${doc.html}</div>`}` : `
+    <div class="docs-empty-article">
+      <div class="empty-icon">${icon('doc')}</div>
+      <h2>项目文档</h2>
+      <p>从左侧选择文档，内容直接显示在这里，不跳转外部链接。</p>
+    </div>`;
+
+  $('#docs-root').innerHTML = `<div class="docs-overlay">
+    <div class="docs-top">
+      <div class="docs-brand"><span class="brand-mark">${icon('doc')}</span><div><b>项目文档</b><span>${list.length} 篇 · 编译进二进制 · 离线可读</span></div></div>
+      <div class="docs-top-actions">
+        <button class="btn btn-quiet" data-action="docs-close">关闭</button>
+      </div>
+    </div>
+    <div class="docs-body">
+      <aside class="docs-nav">
+        <div class="docs-search"><input class="input" type="search" data-docs-search value="${esc(state.docsSearch)}" placeholder="搜索文档…" /></div>
+        <div class="docs-nav-list">${docsNavHTML()}</div>
+      </aside>
+      <article class="docs-article">${article}</article>
+    </div>
+  </div>`;
+}
+
+async function loadDoc(id) {
+  try {
+    const data = await getJSON('/api/docs/' + encodeURIComponent(id));
+    state.docsDoc = data.doc;
+    state.docsRaw = false;
+    renderDocsOverlay();
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
+function handleDocsLink(href) {
+  if (!href || href.startsWith('#')) return;
+  if (/^https?:/i.test(href)) {
+    toast('离线文档：外部链接不会打开');
+    return;
+  }
+  if (/\.pdf($|[?#])/i.test(href)) {
+    toast('PDF 不在内嵌 Markdown 文档中');
+    return;
+  }
+  const base = (state.docsDoc && state.docsDoc.path) || 'README.md';
+  let target = href;
+  try {
+    target = decodeURIComponent(new URL(href, 'http://local/' + base).pathname.replace(/^\/+/, ''));
+  } catch (_) { /* keep href */ }
+  const match = (state.docsList || []).find((d) => d.path === target);
+  if (match) {
+    loadDoc(match.id);
+  } else {
+    toast('文档未收录：' + target);
+  }
 }
 
 /* ---------------- 模板库 ---------------- */
@@ -929,6 +1056,13 @@ document.addEventListener('click', (e) => {
     return;
   }
 
+  const docsLink = e.target.closest('#docs-root .docs-article a');
+  if (docsLink) {
+    e.preventDefault();
+    handleDocsLink(docsLink.getAttribute('href') || '');
+    return;
+  }
+
   const cmd = e.target.closest('[data-cmd]');
   if (cmd) {
     const rte = cmd.closest('.rte');
@@ -955,6 +1089,12 @@ document.addEventListener('click', (e) => {
     return;
   }
 
+  const docItem = e.target.closest('[data-doc-id]');
+  if (docItem) {
+    loadDoc(docItem.dataset.docId);
+    return;
+  }
+
   const row = e.target.closest('[data-open]');
   if (row && !e.target.closest('input,button')) {
     activateTemplate(row.dataset.open);
@@ -965,6 +1105,20 @@ document.addEventListener('click', (e) => {
   if (!el) return;
   const action = el.dataset.action;
 
+  if (action === 'docs-open') {
+    if (document.querySelector('#docs-root .docs-overlay')) closeDocs();
+    else openDocs();
+    return;
+  }
+  if (action === 'docs-close') {
+    closeDocs();
+    return;
+  }
+  if (action === 'docs-raw') {
+    state.docsRaw = !state.docsRaw;
+    renderDocsOverlay();
+    return;
+  }
   if (action === 'help-ai') {
     openAIHelp();
     return;
@@ -975,6 +1129,7 @@ document.addEventListener('click', (e) => {
   }
   if (action === 'home') {
     e.preventDefault();
+    closeDocs();
     state.active = null;
     state.selected.clear();
     renderWorkspace();
@@ -1165,6 +1320,11 @@ document.addEventListener('mousedown', (e) => {
 
 document.addEventListener('input', (e) => {
   const target = e.target;
+  if (target.matches('[data-docs-search]')) {
+    state.docsSearch = target.value;
+    refreshDocsNav();
+    return;
+  }
   if (target.matches('[data-template-search]')) {
     state.templateQuery = target.value;
     refreshSidebarList();
@@ -1267,6 +1427,10 @@ document.addEventListener('change', (e) => {
     readFileInputs(e.target.files);
     e.target.value = '';
   }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && document.querySelector('#docs-root .docs-overlay')) closeDocs();
 });
 
 (async function init() {

@@ -3,7 +3,7 @@
 > PDF 版：[`table-vars-case.pdf`](table-vars-case.pdf)
 
 - 文档版本：1.0
-- 对应产品：docgen v1.4.0
+- 对应产品：docgen v1.5.0
 - 测试模板：`testdata/fixtures/table-vars.docx`
 - 回归用例：`TestRenderTableVariables`
 

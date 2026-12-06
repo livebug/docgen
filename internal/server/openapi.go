@@ -67,6 +67,16 @@ func openAPISpec() map[string]any {
 					"responses":   map[string]any{"200": ok("合并结果"), "422": ref("Error")},
 				},
 			},
+			"/api/docs": map[string]any{
+				"get": map[string]any{"summary": "内嵌文档目录", "responses": map[string]any{"200": ok("文档列表")}},
+			},
+			"/api/docs/{id}": map[string]any{
+				"parameters": []any{map[string]any{
+					"name": "id", "in": "path", "required": true,
+					"schema": map[string]any{"type": "string"},
+				}},
+				"get": map[string]any{"summary": "文档 Markdown + HTML", "responses": map[string]any{"200": ok("文档"), "404": ref("Error")}},
+			},
 			"/api/renders": map[string]any{
 				"post": map[string]any{
 					"summary":     "渲染 docx / 批量 zip",

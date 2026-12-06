@@ -12,6 +12,7 @@ import (
 	"path"
 	"strings"
 
+	"docgen/internal/docs"
 	"docgen/internal/docx"
 	"docgen/internal/merge"
 	"docgen/internal/placeholder"
@@ -27,13 +28,15 @@ const (
 )
 
 type App struct {
-	store *store.Store
-	ui    fs.FS
-	token string
+	store   *store.Store
+	ui      fs.FS
+	token   string
+	catalog *docs.Catalog
 }
 
 func New(st *store.Store, token string) *App {
-	return &App{store: st, ui: webassets.Files, token: token}
+	catalog, _ := docs.Load()
+	return &App{store: st, ui: webassets.Files, token: token, catalog: catalog}
 }
 
 func (a *App) Run(host string, port int) error {
@@ -72,6 +75,10 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		})
 	case r.URL.Path == "/api/openapi.json":
 		writeJSON(w, http.StatusOK, openAPISpec())
+	case r.URL.Path == "/api/docs":
+		a.handleDocsList(w, r)
+	case strings.HasPrefix(r.URL.Path, "/api/docs/"):
+		a.handleDoc(w, r)
 	case r.URL.Path == "/api/templates":
 		a.handleTemplates(w, r)
 	case strings.HasPrefix(r.URL.Path, "/api/templates/"):
@@ -363,6 +370,40 @@ func (a *App) serveUI(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodHead {
 		_, _ = w.Write(data)
 	}
+}
+
+func (a *App) handleDocsList(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "方法不支持", nil)
+		return
+	}
+	if a.catalog == nil {
+		writeError(w, http.StatusInternalServerError, "DOCS_ERROR", "文档未加载", nil)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "docs": a.catalog.List()})
+}
+
+func (a *App) handleDoc(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "方法不支持", nil)
+		return
+	}
+	if a.catalog == nil {
+		writeError(w, http.StatusInternalServerError, "DOCS_ERROR", "文档未加载", nil)
+		return
+	}
+	id := path.Base(strings.TrimPrefix(r.URL.Path, "/api/docs/"))
+	if id == "" || id == "." || id == "/" {
+		writeError(w, http.StatusBadRequest, "BAD_REQUEST", "缺少文档 id", nil)
+		return
+	}
+	doc, err := a.catalog.Get(id)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "DOC_NOT_FOUND", "文档不存在", nil)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "doc": doc})
 }
 
 func publicTemplate(e *store.Entry) map[string]any {

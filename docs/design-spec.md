@@ -3,7 +3,7 @@
 > PDF 版：[`design-spec.pdf`](design-spec.pdf)
 
 - 文档版本：1.0
-- 对应产品版本：v1.4.0
+- 对应产品版本：v1.5.0
 - 日期：2026-12-05
 - 状态：已实现
 - 读者：开发、测试、运维、AI 集成方
@@ -286,6 +286,7 @@ docgen help
 - 字段控件：文本、日期、数字、段落、富文本、列表、表格、图片、布尔；
 - 分组设置：改名、上/下移、移动字段；localStorage 按模板记忆；
 - 富文本：contenteditable + 工具栏；
+- 文档层：Appbar「文档」、左目录/右 Markdown、源码切换、离线；
 - 请求：`fetch`，token 自动加头；
 - 下载：Blob + `<a download>`；
 - Appbar：AI 接入/接口弹窗，命令复制，OpenAPI/文档链接；
@@ -420,7 +421,7 @@ docgen render --template a.docx --values - --dry-run
 
 | 维度 | 设计 |
 |---|---|
-| 体积 | Linux ~7.2 MB / Windows ~7.3 MB |
+| 体积 | Linux ~8.5 MB / Windows ~8.7 MB |
 | 内存 | 服务约 12 MB；CLI 约 11 MB |
 | 启动 | CLI 2–5 ms |
 | 并发 | store 读写锁；渲染无全局状态（除图片 ID 计数） |

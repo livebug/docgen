@@ -2,7 +2,7 @@
 
 > PDF 版：[`ai-integration.pdf`](ai-integration.pdf)
 
-- 版本：v1.4.0
+- 版本：v1.5.0
 - 读者：AI Agent 开发者、Prompt 工程师、自动化脚本维护者
 - 配套 Skill：[skills/docgen/SKILL.md](../skills/docgen/SKILL.md)
 - 接口文档：[api.md](api.md)

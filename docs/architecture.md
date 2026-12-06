@@ -1,4 +1,4 @@
-# 架构（v1.4）
+# 架构（v1.5）
 
 > 相关：[需求](requirements.md) · [API](api.md) · [开发](development.md)
 
@@ -143,6 +143,8 @@ TTY 判定：`os.Stdout.Stat()` 的 `ModeCharDevice`。这样人双击/终端直
 - 书签 Tab / 单页长表单 / 富文本 / 表格图片 / 分组设置都在同页；
 - 分组：改名/排序/移动字段，存 localStorage；
 - 所有操作走本地 `/api`，下载用 Blob；
+- 文档层：Appbar「文档」打开全屏内嵌文档，左目录/右 Markdown，不跳外部链接；
+- 文档与截图由根包 `docs_embed.go` 编译进二进制，图片转 data URI；
 - token 前端从 `?token=` 读取并加 `Authorization` 头。
 
 ## 9. 构建
@@ -153,7 +155,7 @@ make release                             # Linux + Windows + SHA256
 ```
 
 - 无 CGO、无外部 Go 依赖；
-- 单文件 7.2–7.3 MB，内嵌 Web；
+- 单文件 8.5–8.7 MB，内嵌 Web；
 - 交叉编译 `GOOS/GOARCH` 即可。
 
 ## 9.1 OpenAPI 与鉴权

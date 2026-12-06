@@ -1,5 +1,24 @@
 # 变更记录
 
+## 1.5.0 — 2026-12-06
+
+### 新增
+
+- 根包 `docs_embed.go`：文档、截图、Skills 编译进二进制；
+- `internal/markdown`：受控 Markdown → HTML（标题/表格/代码/列表/链接/图片）；
+- `internal/docs`：23 篇文档目录、Markdown、HTML、图片 data URI；
+- Web Appbar「文档」层：左目录 + 右 Markdown，不跳外部链接；
+- 文档内 `.md` 链接在层内切换，外部链接只提示；
+- 「Markdown 源码」切换；
+- API：`GET /api/docs`、`GET /api/docs/{id}`；
+- 测试：Markdown/内嵌文档离线图片，总计 32 个。
+
+### 验证
+
+- 阻断非 localhost 请求后文档仍可浏览；
+- 截图全部 data URI；
+- 32 个 Go 单元测试通过。
+
 ## 1.4.0 — 2026-12-06
 
 ### 页面

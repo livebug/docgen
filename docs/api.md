@@ -80,6 +80,8 @@ Access-Control-Allow-Headers: Content-Type, Authorization
 | DELETE | `/api/templates/{id}` | 删除模板 | 是* |
 | POST | `/api/schemas/merge` | 合并多模板字段 | 是* |
 | POST | `/api/renders` | 单模板 docx / 多模板 zip | 是* |
+| GET | `/api/docs` | 内嵌文档目录 | 是* |
+| GET | `/api/docs/{id}` | 文档 Markdown + HTML | 是* |
 | GET | `/api/openapi.json` | OpenAPI 3.1 | 否 |
 
 \* 未设置 `--token` 时不需要。
@@ -96,7 +98,7 @@ GET /api/health
 {
   "ok": true,
   "service": "docgen",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "templates": 3
 }
 ```
@@ -203,6 +205,45 @@ DELETE /api/templates/{id}
 ```
 
 删除会同时删除 `data/files/<id>.docx` 并更新 `data/index.json`。
+
+### 4.5 内嵌文档
+
+```http
+GET /api/docs
+```
+
+```json
+{
+  "ok": true,
+  "docs": [
+    { "id": "readme", "title": "docgen", "path": "README.md", "group": "概览" },
+    { "id": "api", "title": "docgen HTTP API", "path": "docs/api.md", "group": "接口" }
+  ]
+}
+```
+
+```http
+GET /api/docs/{id}
+```
+
+```json
+{
+  "ok": true,
+  "doc": {
+    "id": "api",
+    "title": "docgen HTTP API",
+    "path": "docs/api.md",
+    "group": "接口",
+    "markdown": "# docgen HTTP API...",
+    "html": "<h1>docgen HTTP API</h1>..."
+  }
+}
+```
+
+- 文档和截图全部编译进二进制；
+- HTML 内图片是 data URI，不请求外部网络；
+- Web「文档」按钮直接渲染，不跳转链接；
+- 目录包含 README、需求/架构/设计/测试/API/AI/Web、案例、发布记录、Skills。
 
 ---
 

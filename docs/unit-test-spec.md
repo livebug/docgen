@@ -3,10 +3,10 @@
 > PDF 版：[`unit-test-spec.pdf`](unit-test-spec.pdf)
 
 - 文档版本：1.0
-- 对应产品版本：v1.4.0
+- 对应产品版本：v1.5.0
 - 日期：2026-12-05
 - 测试框架：Go `testing`
-- 状态：29 个测试函数全部通过
+- 状态：32 个测试函数全部通过
 
 ---
 
@@ -190,7 +190,15 @@ go build -trimpath -o /tmp/docgen ./cmd/docgen
 | UT-MG-002 | `TestMergeUnion` | basic + advanced | 13 字段、任务单号 3 锚点、无冲突 | PASS |
 | UT-MG-003 | `TestMergeTypeRules` | 6 组类型组合 | string/paragraph/heading 提升；date×number、image×table 冲突 | PASS |
 
-### 5.7 持久化（UT-ST）
+### 5.7 文档与 Markdown（UT-MD / UT-DOC）
+
+| ID | 测试函数 | 验证点 | 预期 | 状态 |
+|---|---|---|---|---|
+| UT-MD-001 | `TestRenderBlocksAndInline` | 标题/粗体/行内 code/表格/代码块/链接/图片 | 全部生成对应 HTML，图片 data URI | PASS |
+| UT-MD-002 | `TestRenderMissingImage` | 图片无法解析 | 输出 `md-missing-image` 占位 | PASS |
+| UT-DOC-001 | `TestCatalogLoadAndOfflineImages` | 目录加载、API 文档、README 截图 | ≥15 篇；HTML/源码正确；图片为 data URI、无外链 | PASS |
+
+### 5.8 持久化（UT-ST）
 
 | ID | 测试函数 | 验证点 | 预期 | 状态 |
 |---|---|---|---|---|
@@ -207,9 +215,11 @@ go build -trimpath -o /tmp/docgen ./cmd/docgen
 | `internal/placeholder` | 5 | PASS |
 | `internal/ooxml` | 3 | PASS |
 | `internal/docx` | 17 | PASS |
+| `internal/markdown` | 2 | PASS |
+| `internal/docs` | 1 | PASS |
 | `internal/merge` | 3 | PASS |
 | `internal/store` | 1 | PASS |
-| **合计** | **29** | **PASS** |
+| **合计** | **32** | **PASS** |
 
 ### 6.2 命令输出（摘要）
 
@@ -356,4 +366,11 @@ internal/merge/merge_test.go
 
 internal/store/store_test.go
   TestStorePersistence
+
+internal/markdown/markdown_test.go
+  TestRenderBlocksAndInline
+  TestRenderMissingImage
+
+internal/docs/docs_test.go
+  TestCatalogLoadAndOfflineImages
 ```
