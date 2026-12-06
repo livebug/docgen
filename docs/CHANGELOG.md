@@ -1,5 +1,34 @@
 # 变更记录
 
+## 1.4.0 — 2026-12-06
+
+### 页面
+
+- 侧栏模板搜索，匹配计数，全选仅作用于过滤结果；
+- Appbar 增加「AI 接入」「接口」弹窗，命令可复制；
+- 空状态增加上传/AI/接口快捷卡片；
+- 侧栏显示版本号；
+- 搜索使用原生 search 输入，可一键清空。
+
+### 文档
+
+- 重写并扩充 `docs/api.md`：接口一览、鉴权、值格式、错误码、curl/JS/Python 示例；
+- 新增 `docs/ai-integration.md`：Agent 契约、工作流、Function Calling、Prompt 模板；
+- 新增 `docs/web-ui.md`：单页工作台页面说明；
+- 设计/单元测试/案例/API/AI/Web 文档均提供 PDF。
+
+### Skills
+
+- 新增 `skills/docgen/SKILL.md` 及 CLI/values/API 参考；
+- 新增 `skills/README.md` 安装说明；
+- 新增根目录 `AGENTS.md` 项目指令。
+
+### 验证
+
+- 搜索、AI/接口弹窗、复制、空状态快捷卡片 E2E；
+- 单页切换模板 `NAVS=1`、hash 为空；
+- 29 个 Go 单元测试通过。
+
 ## 1.3.0 — 2026-12-06
 
 ### 新增/调整

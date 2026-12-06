@@ -3,7 +3,7 @@
 > PDF 版：[`unit-test-spec.pdf`](unit-test-spec.pdf)
 
 - 文档版本：1.0
-- 对应产品版本：v1.3.0
+- 对应产品版本：v1.4.0
 - 日期：2026-12-05
 - 测试框架：Go `testing`
 - 状态：29 个测试函数全部通过

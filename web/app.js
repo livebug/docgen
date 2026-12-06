@@ -42,7 +42,8 @@ const ICONS = {
   sparkle: '<path d="m12 4 1.8 4.2L18 10l-4.2 1.8L12 16l-1.8-4.2L6 10l4.2-1.8z"/><path d="M18.5 15.5l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7z"/>',
   alert: '<path d="M12 4 3.5 19h17z"/><path d="M12 10v4M12 16.5h.01"/>',
   spinner: '<path d="M12 3a9 9 0 1 0 9 9"/>',
-  settings: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="7" cy="17" r="2"/>'
+  settings: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="7" cy="17" r="2"/>',
+  terminal: '<path d="m5 7 5 5-5 5"/><path d="M12 17h7"/>'
 };
 
 function icon(name, cls = '') {
@@ -76,6 +77,8 @@ const state = {
   busy: false,
   layouts: {},
   layoutDraft: null,
+  templateQuery: '',
+  version: '',
   toastTimer: null
 };
 
@@ -128,6 +131,8 @@ function appbar() {
       <a href="#" data-action="home">模板库</a>
     </nav>
     <div class="appbar-right">
+      <button class="top-link" data-action="help-ai">${icon('sparkle', 'icon-sm')}AI 接入</button>
+      <button class="top-link" data-action="help-api">${icon('terminal', 'icon-sm')}接口</button>
       <span class="pill">Go 内核</span>
       <span class="status"><i></i>本地运行</span>
     </div>`;
@@ -161,6 +166,62 @@ function showConflicts(conflicts) {
     <div class="modal-foot"><button class="btn btn-primary" data-close-modal>知道了</button></div>`);
 }
 
+function codeBlock(text) {
+  return `<div class="code-block"><pre>${esc(text)}</pre><button type="button" class="copy-btn" data-copy="${esc(text)}">复制</button></div>`;
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('已复制');
+  } catch (_) {
+    const area = document.createElement('textarea');
+    area.value = text;
+    document.body.appendChild(area);
+    area.select();
+    try { document.execCommand('copy'); toast('已复制'); } catch (_) { toast('复制失败'); }
+    area.remove();
+  }
+}
+
+function openAIHelp() {
+  showModal(`
+    <div class="modal-head">
+      <h2>AI 接入</h2>
+      <p>CLI-first：stdout 只输出 JSON，stderr 走日志；不需要 MCP。</p>
+    </div>
+    <div class="modal-body">
+      <div class="help-step"><b>1. 发现字段</b>${codeBlock('docgen lint template.docx --json')}</div>
+      <div class="help-step"><b>2. 取 values schema</b>${codeBlock('docgen schema --template template.docx')}</div>
+      <div class="help-step"><b>3. 渲染</b>${codeBlock('docgen render --template template.docx --values values.json --out filled.docx --json')}</div>
+      <div class="help-step"><b>4. 只校验</b>${codeBlock('docgen render --template template.docx --values values.json --dry-run')}</div>
+      <p class="help-link">完整说明：<a href="https://github.com/livebug/docgen/blob/main/docs/ai-integration.md" target="_blank" rel="noreferrer">AI 接入说明</a> · <a href="https://github.com/livebug/docgen/blob/main/docs/api.md" target="_blank" rel="noreferrer">接口文档</a></p>
+    </div>
+    <div class="modal-foot"><button class="btn btn-primary" data-close-modal>关闭</button></div>`);
+}
+
+function openAPIHelp() {
+  showModal(`
+    <div class="modal-head">
+      <h2>HTTP 接口</h2>
+      <p>单端口同时提供 Web 与 API；完整 OpenAPI 3.1 可直接导入。</p>
+    </div>
+    <div class="modal-body">
+      <div class="api-list">
+        <div><code>GET /api/health</code><span>健康检查</span></div>
+        <div><code>GET/POST /api/templates</code><span>列表 / 上传</span></div>
+        <div><code>GET/DELETE /api/templates/{id}</code><span>详情 / 删除</span></div>
+        <div><code>POST /api/schemas/merge</code><span>多模板字段合并</span></div>
+        <div><code>POST /api/renders</code><span>单模板 docx / 批量 zip</span></div>
+        <div><code>GET /api/openapi.json</code><span>OpenAPI 3.1</span></div>
+      </div>
+      <div class="help-step"><b>上传</b>${codeBlock('curl -X POST http://127.0.0.1:8787/api/templates -F "files=@template.docx"')}</div>
+      <div class="help-step"><b>渲染</b>${codeBlock('curl -X POST http://127.0.0.1:8787/api/renders -H "Content-Type: application/json" -d @request.json -o out.docx')}</div>
+      <p class="help-link"><a href="/api/openapi.json" target="_blank" rel="noreferrer">打开 OpenAPI JSON</a> · <a href="https://github.com/livebug/docgen/blob/main/docs/api.md" target="_blank" rel="noreferrer">接口说明</a></p>
+    </div>
+    <div class="modal-foot"><button class="btn btn-primary" data-close-modal>关闭</button></div>`);
+}
+
 /* ---------------- 模板库 ---------------- */
 
 function sidebarRow(t) {
@@ -176,28 +237,47 @@ function sidebarRow(t) {
   </div>`;
 }
 
+function filteredTemplates() {
+  const q = state.templateQuery.trim().toLowerCase();
+  if (!q) return state.templates;
+  return state.templates.filter((t) => t.name.toLowerCase().includes(q));
+}
+
+function refreshSidebarList() {
+  const list = document.querySelector('.sidebar-list');
+  if (!list) return;
+  const visible = filteredTemplates();
+  list.innerHTML = visible.length
+    ? visible.map(sidebarRow).join('')
+    : `<div class="sidebar-empty"><b>没有匹配的模板</b><span>换个关键词试试</span></div>`;
+  const count = document.querySelector('.sidebar-head .count-pill');
+  if (count) count.textContent = state.templateQuery.trim() ? `${visible.length}/${state.templates.length}` : `${state.templates.length}`;
+}
+
 function sidebarHTML() {
   const n = state.templates.length;
+  const visible = filteredTemplates();
   const selected = state.selected.size;
   return `<div class="sidebar-inner">
     <div class="sidebar-head">
-      <div><h2>模板</h2><span class="count-pill">${n}</span></div>
+      <div><h2>模板</h2><span class="count-pill">${state.templateQuery.trim() ? `${visible.length}/${n}` : n}</span></div>
       <button class="btn btn-primary" data-action="upload">${icon('plus', 'icon-sm')}上传</button>
     </div>
     <div class="sidebar-drop" data-action="upload" role="button" tabindex="0">
       ${icon('upload', 'icon-sm')} 拖拽 .docx 到这里，或点击上传
     </div>
     <input id="file-input" type="file" accept=".docx" multiple hidden />
+    <div class="sidebar-search"><input class="input" type="search" data-template-search value="${esc(state.templateQuery)}" placeholder="搜索模板…" autocomplete="off" /></div>
     <div class="sidebar-list">
-      ${n ? state.templates.map(sidebarRow).join('') : `<div class="sidebar-empty">
+      ${n ? (visible.length ? visible.map(sidebarRow).join('') : `<div class="sidebar-empty"><b>没有匹配的模板</b><span>换个关键词试试</span></div>`) : `<div class="sidebar-empty">
         <div class="empty-icon" style="width:40px;height:40px;border-radius:10px">${icon('doc', 'icon-sm')}</div>
         <b>还没有模板</b><span>上传一份带占位符的 .docx</span>
       </div>`}
     </div>
     <div class="sidebar-foot">
       <div class="sidebar-tools">
-        <span>${n} 个模板</span>
-        ${n > 1 ? `<button class="link-btn" data-action="select-all">${selected === n ? '取消全选' : '全选'}</button>` : ''}
+        <span>${n} 个模板${state.version ? ` · v${state.version}` : ''}</span>
+        ${visible.length > 1 ? `<button class="link-btn" data-action="select-all">${visible.every((t) => state.selected.has(t.id)) ? '取消全选' : '全选'}</button>` : ''}
       </div>
       ${selected >= 2 ? `<div class="batch-box">
         <div><b>已选 ${selected} 个</b><span>同名字段合并，右侧一次填写</span></div>
@@ -214,9 +294,22 @@ function sidebarHTML() {
 function emptyMainHTML() {
   return `<div class="empty-workspace">
     <div class="empty-icon">${icon('doc')}</div>
-    <h1>选择一个模板</h1>
-    <p>从左侧选择或上传 .docx，表单会显示在这里；所有操作在当前页面完成。</p>
-    <button class="btn btn-primary" data-action="upload">${icon('upload', 'icon-sm')}上传模板</button>
+    <h1>选择一个模板开始</h1>
+    <p>左侧选择模板后，表单会直接出现在这里；上传、填写、生成全部在同一页完成。</p>
+    <div class="quick-cards">
+      <button class="quick-card" data-action="upload">
+        <span class="quick-icon">${icon('upload')}</span>
+        <b>上传模板</b><span>拖拽或选择 .docx</span>
+      </button>
+      <button class="quick-card" data-action="help-ai">
+        <span class="quick-icon">${icon('sparkle')}</span>
+        <b>AI 接入</b><span>CLI / JSON 调用</span>
+      </button>
+      <button class="quick-card" data-action="help-api">
+        <span class="quick-icon">${icon('terminal')}</span>
+        <b>HTTP 接口</b><span>OpenAPI / curl</span>
+      </button>
+    </div>
   </div>`;
 }
 
@@ -830,6 +923,12 @@ document.addEventListener('click', (e) => {
     return;
   }
 
+  const copyBtn = e.target.closest('[data-copy]');
+  if (copyBtn) {
+    copyText(copyBtn.dataset.copy);
+    return;
+  }
+
   const cmd = e.target.closest('[data-cmd]');
   if (cmd) {
     const rte = cmd.closest('.rte');
@@ -866,6 +965,14 @@ document.addEventListener('click', (e) => {
   if (!el) return;
   const action = el.dataset.action;
 
+  if (action === 'help-ai') {
+    openAIHelp();
+    return;
+  }
+  if (action === 'help-api') {
+    openAPIHelp();
+    return;
+  }
   if (action === 'home') {
     e.preventDefault();
     state.active = null;
@@ -887,8 +994,12 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (action === 'select-all') {
-    if (state.selected.size === state.templates.length) state.selected.clear();
-    else state.selected = new Set(state.templates.map((t) => t.id));
+    const visible = filteredTemplates();
+    if (!visible.length) return;
+    const ids = visible.map((t) => t.id);
+    const allSelected = ids.every((id) => state.selected.has(id));
+    if (allSelected) ids.forEach((id) => state.selected.delete(id));
+    else ids.forEach((id) => state.selected.add(id));
     if (state.selected.size >= 2) {
       openBatch();
       return;
@@ -1054,6 +1165,11 @@ document.addEventListener('mousedown', (e) => {
 
 document.addEventListener('input', (e) => {
   const target = e.target;
+  if (target.matches('[data-template-search]')) {
+    state.templateQuery = target.value;
+    refreshSidebarList();
+    return;
+  }
   const active = state.active;
   if (!active) return;
   if (target.matches('[data-layout-name]')) {
@@ -1156,6 +1272,10 @@ document.addEventListener('change', (e) => {
 (async function init() {
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   await ensureTemplates();
+  try {
+    const health = await getJSON('/api/health');
+    state.version = health.version || '';
+  } catch (_) { /* ignore */ }
   if (!state.active && state.templates.length) {
     state.active = { ...state.templates[0], batchIds: null };
     state.values = initValues(state.templates[0].fields);
