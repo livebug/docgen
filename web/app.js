@@ -121,12 +121,11 @@ function toast(message) {
   state.toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
 }
 
-function appbar(route) {
-  const active = route.name === 'templates' ? '模板库' : '';
+function appbar() {
   $('#appbar').innerHTML = `
-    <a class="brand" href="#/templates"><span class="brand-mark">${icon('logo')}</span>docgen</a>
+    <a class="brand" href="#" data-action="home"><span class="brand-mark">${icon('logo')}</span>docgen</a>
     <nav class="nav">
-      <a href="#/templates" class="${active}">模板库</a>
+      <a href="#" data-action="home">模板库</a>
     </nav>
     <div class="appbar-right">
       <span class="pill">Go 内核</span>
@@ -164,89 +163,71 @@ function showConflicts(conflicts) {
 
 /* ---------------- 模板库 ---------------- */
 
-function templateCard(t) {
-  const selected = state.selected.has(t.id);
-  const chips = [...new Set((t.fields || []).map((f) => TYPE_LABEL[f.type] || f.type))].slice(0, 4);
-  const warning = t.warnings && t.warnings.length ? `${t.warnings.length} 条警告` : '结构解析完成';
-  return `
-    <article class="template-card ${selected ? 'selected' : ''}">
-      <label class="card-check" title="选择模板">
-        <input type="checkbox" data-select="${esc(t.id)}" ${selected ? 'checked' : ''} aria-label="选择 ${esc(t.name)}" />
-      </label>
-      <div class="card-top">
-        <div class="doc-icon"><span>DOCX</span></div>
-        <div class="card-title">
-          <h3 title="${esc(t.name)}">${esc(t.name)}</h3>
-          <p>${t.fieldCount} 个字段 · ${t.placeholders} 处占位符 · ${warning}</p>
+function sidebarRow(t) {
+  const checked = state.selected.has(t.id);
+  const active = state.active && !state.active.batchIds && state.active.id === t.id;
+  return `<div class="tpl-row ${active ? 'active' : ''}" data-open="${esc(t.id)}">
+    <input class="tpl-check" type="checkbox" data-select="${esc(t.id)}" ${checked ? 'checked' : ''} aria-label="选择 ${esc(t.name)}" />
+    <div class="tpl-main">
+      <b title="${esc(t.name)}">${esc(t.name)}</b>
+      <span>${t.fieldCount} 字段 · ${t.placeholders} 占位符</span>
+    </div>
+    <button class="icon-btn danger tpl-del" data-action="delete" data-id="${esc(t.id)}" title="删除模板">${icon('trash', 'icon-sm')}</button>
+  </div>`;
+}
+
+function sidebarHTML() {
+  const n = state.templates.length;
+  const selected = state.selected.size;
+  return `<div class="sidebar-inner">
+    <div class="sidebar-head">
+      <div><h2>模板</h2><span class="count-pill">${n}</span></div>
+      <button class="btn btn-primary" data-action="upload">${icon('plus', 'icon-sm')}上传</button>
+    </div>
+    <div class="sidebar-drop" data-action="upload" role="button" tabindex="0">
+      ${icon('upload', 'icon-sm')} 拖拽 .docx 到这里，或点击上传
+    </div>
+    <input id="file-input" type="file" accept=".docx" multiple hidden />
+    <div class="sidebar-list">
+      ${n ? state.templates.map(sidebarRow).join('') : `<div class="sidebar-empty">
+        <div class="empty-icon" style="width:40px;height:40px;border-radius:10px">${icon('doc', 'icon-sm')}</div>
+        <b>还没有模板</b><span>上传一份带占位符的 .docx</span>
+      </div>`}
+    </div>
+    <div class="sidebar-foot">
+      <div class="sidebar-tools">
+        <span>${n} 个模板</span>
+        ${n > 1 ? `<button class="link-btn" data-action="select-all">${selected === n ? '取消全选' : '全选'}</button>` : ''}
+      </div>
+      ${selected >= 2 ? `<div class="batch-box">
+        <div><b>已选 ${selected} 个</b><span>同名字段合并，右侧一次填写</span></div>
+        <div class="batch-actions">
+          <button class="link-btn" data-action="clear-selection">清空</button>
+          <button class="btn btn-primary" data-action="batch">批量填写</button>
         </div>
-      </div>
-      <div class="chips">${chips.map((c) => `<span class="chip">${esc(c)}</span>`).join('')}</div>
-      <div class="card-actions">
-        <button class="btn btn-primary" data-action="open" data-id="${esc(t.id)}">填写表单 ${icon('arrow', 'icon-sm')}</button>
-        <button class="btn btn-ghost" data-action="delete" data-id="${esc(t.id)}">删除</button>
-      </div>
-    </article>`;
+      </div>` : ''}
+      <p class="sidebar-hint">${selected === 1 ? '已选 1 个模板，右侧为当前表单' : '点击模板，右侧直接填写；不需要跳转'}</p>
+    </div>
+  </div>`;
+}
+
+function emptyMainHTML() {
+  return `<div class="empty-workspace">
+    <div class="empty-icon">${icon('doc')}</div>
+    <h1>选择一个模板</h1>
+    <p>从左侧选择或上传 .docx，表单会显示在这里；所有操作在当前页面完成。</p>
+    <button class="btn btn-primary" data-action="upload">${icon('upload', 'icon-sm')}上传模板</button>
+  </div>`;
+}
+
+function renderWorkspace() {
+  appbar();
+  const main = state.active ? formMainHTML() : emptyMainHTML();
+  $('#app').innerHTML = `<div class="workspace"><aside class="sidebar">${sidebarHTML()}</aside><section class="main-pane">${main}</section></div>`;
 }
 
 function renderTemplates() {
-  const selected = state.selected.size;
-  const list = state.templates.length
-    ? `<div class="template-grid">${state.templates.map(templateCard).join('')}</div>`
-    : `<div class="empty-state">
-         <div class="empty-icon">${icon('doc')}</div>
-         <h3>还没有模板</h3>
-         <p>上传一份带占位符的 .docx，几秒内生成表单。</p>
-         <button class="btn btn-primary" data-action="upload">${icon('upload', 'icon-sm')}选择文件</button>
-       </div>`;
-  $('#app').innerHTML = `
-    <div class="page">
-      <section class="hero">
-        <div>
-          <h1>把 Word 模板变成<br><em>可填写的表单</em></h1>
-          <p>上传带 <code>{{字段名}}</code> 占位符的 .docx，自动解析字段、生成表单，填写后原样回填。</p>
-        </div>
-        <div class="hero-stats">
-          <div class="hero-stat"><b>${state.templates.length}</b><span>模板</span></div>
-          <div class="hero-stat"><b>12</b><span>字段类型</span></div>
-          <div class="hero-stat"><b>1</b><span>个可执行文件</span></div>
-        </div>
-      </section>
-
-      <div class="dropzone" data-action="upload" role="button" tabindex="0">
-        <span class="dropzone-icon">${icon('upload')}</span>
-        <div class="dropzone-text">
-          <strong>拖拽 .docx 到这里，或点击选择</strong>
-          <p>支持多文件 · 单文件 ≤ 20 MB · 勾选多个模板可一起填写</p>
-        </div>
-        <span class="kbd">.docx</span>
-      </div>
-      <input id="file-input" type="file" accept=".docx" multiple hidden />
-
-      <section class="library ${selected >= 2 ? 'with-batch' : ''}">
-        <div class="section-head">
-          <h2>模板库 <span class="count-pill">${state.templates.length}</span></h2>
-          <div class="section-tools">
-            ${selected ? `<span class="selection-hint">已选 ${selected} 个</span>` : ''}
-            ${state.templates.length > 1 ? `<button class="link-btn" data-action="select-all">${selected === state.templates.length ? '取消全选' : '全选'}</button>` : ''}
-            <span>按最近上传排序</span>
-          </div>
-        </div>
-        ${list}
-      </section>
-
-      <p class="muted small" style="margin-top:26px;display:flex;gap:7px;align-items:center">
-        ${icon('info', 'icon-sm')} 上传即解析；勾选 2 个及以上模板，可合并同名占位符、一次填写、批量下载 zip。
-      </p>
-    </div>
-    ${selected >= 2 ? `
-      <div class="batch-bar">
-        <div class="batch-info">
-          <b>已选 ${selected} 个模板</b>
-          <span>同名字段自动合并，只填一次；生成后打包 zip</span>
-        </div>
-        <button class="btn btn-quiet" data-action="clear-selection">清空</button>
-        <button class="btn btn-primary" data-action="batch">${icon('sparkle', 'icon-sm')}一起填写</button>
-      </div>` : ''}`;
+  renderWorkspace();
 }
 
 /* ---------------- 表单 ---------------- */
@@ -548,7 +529,7 @@ function groupCount(group) {
   return { done, total: req.length };
 }
 
-function renderForm() {
+function formMainHTML() {
   const active = state.active;
   if (!active) return;
   const groups = groupsFor(active);
@@ -596,11 +577,8 @@ function renderForm() {
 
   const navHTML = groups.map((g) => `<a href="#sec_${esc(g.id)}" data-anchor="${esc(g.id)}">${esc(g.name)}<span>${g.fields.length}</span></a>`).join('');
 
-  $('#app').innerHTML = `
-    <div class="page">
-      <div class="breadcrumb">
-        <a href="#/templates">模板库</a>${icon('chevron', 'icon-sm')}<span>${isBatch ? '批量填写' : esc(active.name)}</span>
-      </div>
+  return `
+    <div class="form-page">
       <div class="form-head">
         <div>
           <div class="title-line">
@@ -633,12 +611,21 @@ function renderForm() {
       <div class="actionbar-inner">
         <span class="autosave">${icon('check', 'icon-sm')}本地渲染 · 文件不上传</span>
         <span class="spacer"></span>
-        <button class="btn btn-quiet" data-action="back">返回</button>
+        <button class="btn btn-quiet" data-action="back">关闭</button>
         <button class="btn btn-primary" data-action="submit" ${state.busy ? 'disabled' : ''}>
           ${icon(state.busy ? 'spinner' : 'sparkle', state.busy ? 'spin' : '')}${state.busy ? '生成中…' : '生成文档'}
         </button>
       </div>
     </footer>`;
+}
+
+function renderForm() {
+  const pane = document.querySelector('.main-pane');
+  if (!pane) {
+    renderWorkspace();
+    return;
+  }
+  pane.innerHTML = state.active ? formMainHTML() : emptyMainHTML();
 }
 
 function refreshProgress() {
@@ -679,7 +666,11 @@ async function uploadFiles(files) {
     const data = await getJSON('/api/templates', { method: 'POST', body: form });
     toast(`已解析 ${data.templates.length} 个模板`);
     await loadTemplates();
-    route().catch((err) => toast(err.message));
+    if (!state.active && state.templates.length) {
+      activateTemplate(state.templates[0].id);
+      return;
+    }
+    renderWorkspace();
   } catch (err) {
     toast(err.message);
   }
@@ -691,8 +682,15 @@ async function deleteTemplate(id) {
     await request(`/api/templates/${encodeURIComponent(id)}`, { method: 'DELETE' });
     state.selected.delete(id);
     toast('已删除');
+    if (state.active && (state.active.id === id || (state.active.batchIds || []).includes(id))) {
+      state.active = null;
+    }
     await loadTemplates();
-    route().catch((err) => toast(err.message));
+    if (!state.active && state.templates.length) {
+      activateTemplate(state.templates[0].id);
+      return;
+    }
+    renderWorkspace();
   } catch (err) {
     toast(err.message);
   }
@@ -751,81 +749,58 @@ async function submitForm() {
   }
 }
 
-async function openBatch() {
-  const ids = [...state.selected];
-  if (ids.length < 2) return;
-  location.hash = '#/batch/' + ids.join(',');
-}
-
-async function route() {
-  const hash = location.hash || '#/templates';
-  if (hash.startsWith('#/form/')) {
-    const id = hash.slice('#/form/'.length).split('/')[0];
-    await ensureTemplates();
-    const template = state.templates.find((t) => t.id === id);
-    if (!template) {
-      toast('模板不存在');
-      location.hash = '#/templates';
-      return;
-    }
-    if (state.routeKey !== 'form:' + id) {
-      state.routeKey = 'form:' + id;
-      state.active = { ...template, batchIds: null };
-      state.values = initValues(template.fields);
-      state.group = null;
-      state.layout = 'tab';
-      state.errors.clear();
-    }
-  } else if (hash.startsWith('#/batch/')) {
-    const ids = hash.slice('#/batch/'.length).split(',').filter(Boolean);
-    if (ids.length < 2) {
-      location.hash = '#/templates';
-      return;
-    }
-    if (state.routeKey !== 'batch:' + ids.join(',')) {
-      try {
-        const data = await getJSON('/api/schemas/merge', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ templateIds: ids })
-        });
-        if (data.conflicts && data.conflicts.length) {
-          showConflicts(data.conflicts);
-          state.routeKey = '';
-          location.hash = '#/templates';
-          return;
-        }
-        state.active = {
-          id: 'batch',
-          name: '批量填写',
-          fields: data.fields,
-          warnings: data.warnings || [],
-          placeholders: data.fields.reduce((n, f) => n + (f.occurrences || []).length, 0),
-          batchIds: ids
-        };
-        state.routeKey = 'batch:' + ids.join(',');
-        state.values = initValues(data.fields);
-        state.group = null;
-        state.layout = 'tab';
-        state.errors.clear();
-      } catch (err) {
-        toast(err.message);
-        state.routeKey = '';
-        location.hash = '#/templates';
-        return;
-      }
-    }
-  } else {
-    state.routeKey = 'templates';
-    state.active = null;
-    state.batchIds = null;
-    await ensureTemplates();
-    appbar({ name: 'templates' });
-    renderTemplates();
+function activateTemplate(id, keepSelection = false) {
+  const template = state.templates.find((t) => t.id === id);
+  if (!template) {
+    toast('模板不存在');
     return;
   }
-  appbar({ name: 'form' });
-  renderForm();
+  if (!keepSelection) state.selected.clear();
+  state.active = { ...template, batchIds: null };
+  state.values = initValues(template.fields);
+  state.group = null;
+  state.layout = 'tab';
+  state.errors.clear();
+  renderWorkspace();
+}
+
+async function activateBatch(ids) {
+  if (!Array.isArray(ids) || ids.length < 2) return;
+  try {
+    const data = await getJSON('/api/schemas/merge', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ templateIds: ids })
+    });
+    if (data.conflicts && data.conflicts.length) {
+      showConflicts(data.conflicts);
+      state.active = null;
+      state.selected.clear();
+      renderWorkspace();
+      return;
+    }
+    state.active = {
+      id: 'batch',
+      name: '批量填写',
+      fields: data.fields,
+      warnings: data.warnings || [],
+      placeholders: data.fields.reduce((n, f) => n + (f.occurrences || []).length, 0),
+      batchIds: ids
+    };
+    state.values = initValues(data.fields);
+    state.group = null;
+    state.layout = 'tab';
+    state.errors.clear();
+    renderWorkspace();
+  } catch (err) {
+    toast(err.message);
+    state.active = null;
+    renderWorkspace();
+  }
+}
+
+function openBatch() {
+  activateBatch([...state.selected]);
 }
 
 let templatesLoaded = false;
@@ -881,17 +856,30 @@ document.addEventListener('click', (e) => {
     return;
   }
 
+  const row = e.target.closest('[data-open]');
+  if (row && !e.target.closest('input,button')) {
+    activateTemplate(row.dataset.open);
+    return;
+  }
+
   const el = e.target.closest('[data-action]');
   if (!el) return;
   const action = el.dataset.action;
 
+  if (action === 'home') {
+    e.preventDefault();
+    state.active = null;
+    state.selected.clear();
+    renderWorkspace();
+    return;
+  }
   if (action === 'upload') {
     const input = $('#file-input');
     if (input) input.click();
     return;
   }
   if (action === 'open') {
-    location.hash = '#/form/' + el.dataset.id;
+    activateTemplate(el.dataset.id);
     return;
   }
   if (action === 'delete') {
@@ -901,12 +889,22 @@ document.addEventListener('click', (e) => {
   if (action === 'select-all') {
     if (state.selected.size === state.templates.length) state.selected.clear();
     else state.selected = new Set(state.templates.map((t) => t.id));
-    renderTemplates();
+    if (state.selected.size >= 2) {
+      openBatch();
+      return;
+    }
+    if (state.selected.size === 1) {
+      activateTemplate([...state.selected][0], true);
+      return;
+    }
+    state.active = null;
+    renderWorkspace();
     return;
   }
   if (action === 'clear-selection') {
     state.selected.clear();
-    renderTemplates();
+    if (state.active && state.active.batchIds) state.active = null;
+    renderWorkspace();
     return;
   }
   if (action === 'batch') {
@@ -978,7 +976,9 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (action === 'back') {
-    location.hash = '#/templates';
+    state.active = null;
+    state.selected.clear();
+    renderWorkspace();
     return;
   }
   if (action === 'add-table-row') {
@@ -1112,12 +1112,21 @@ document.addEventListener('change', (e) => {
     const id = target.dataset.select;
     if (target.checked) state.selected.add(id);
     else state.selected.delete(id);
-    renderTemplates();
+    if (state.selected.size >= 2) {
+      openBatch();
+      return;
+    }
+    if (state.selected.size === 1) {
+      activateTemplate([...state.selected][0], true);
+      return;
+    }
+    state.active = null;
+    renderWorkspace();
   }
 });
 
 document.addEventListener('dragover', (e) => {
-  const zone = e.target.closest('.dropzone');
+  const zone = e.target.closest('.sidebar-drop');
   if (zone) {
     e.preventDefault();
     zone.classList.add('drag');
@@ -1125,12 +1134,12 @@ document.addEventListener('dragover', (e) => {
 });
 
 document.addEventListener('dragleave', (e) => {
-  const zone = e.target.closest('.dropzone');
+  const zone = e.target.closest('.sidebar-drop');
   if (zone) zone.classList.remove('drag');
 });
 
 document.addEventListener('drop', (e) => {
-  const zone = e.target.closest('.dropzone');
+  const zone = e.target.closest('.sidebar-drop');
   if (!zone) return;
   e.preventDefault();
   zone.classList.remove('drag');
@@ -1144,13 +1153,14 @@ document.addEventListener('change', (e) => {
   }
 });
 
-window.addEventListener('hashchange', () => {
-  route().catch((err) => toast(err.message));
-});
-
 (async function init() {
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   await ensureTemplates();
-  await route();
+  if (!state.active && state.templates.length) {
+    state.active = { ...state.templates[0], batchIds: null };
+    state.values = initValues(state.templates[0].fields);
+  }
+  renderWorkspace();
 })();
 
 

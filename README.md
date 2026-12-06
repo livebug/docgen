@@ -2,15 +2,15 @@
 
 本地优先的 Word 模板填充工具：把带 `{{字段名}}` / `{{字段名：类型}}` 占位符的 `.docx` 自动变成表单，填写后原地回填。
 
-- **Web**：启动后浏览器操作，适合人用。
+- **Web**：单页工作台，左侧模板/配置，右侧表单填写，全程不跳转。
 - **CLI**：JSON 输入输出，适合 AI Agent / 脚本。
 - **单文件**：Go 编译，内嵌 Web + API，目标机不需要任何运行时。
 
-版本：**v1.2.0**（自定义布局 + 真实超链接 + OpenAPI）
+版本：**v1.3.0**（单页工作台：左侧模板，右侧填写）
 
-![模板库](docs/screenshots/10-templates.png)
+![单页工作台](docs/screenshots/10-templates.png)
 
-![表单](docs/screenshots/11-form.png)
+![左侧模板 + 右侧表单](docs/screenshots/11-form.png)
 
 ![表格填写](docs/screenshots/16-table.png)
 
@@ -29,9 +29,10 @@
 - 布局：Tab 分组可改名、排序、移动字段，浏览器本地记忆
 - 链接：富文本 `<a href>` 写真实 `w:hyperlink` 关系，PDF/Word 可点击
 - 集成：`/api/openapi.json`、可选 Bearer token、`--host 0.0.0.0` 局域网访问
+- 工作台：左侧模板/上传/多选，右侧直接切换表单；不再有模板页/表单页跳转
 - 多模板：同名字段合并、类型冲突检测、一次填写、批量 zip
 - 持久化：模板与解析结果存 JSON 索引 + 文件，重启不丢
-- 单文件：Linux 6.9 MB / Windows 7.0 MB，无 Go / Node / Python 依赖
+- 单文件：Linux 7.2 MB / Windows 7.3 MB，无 Go / Node / Python 依赖
 
 ## 快速开始
 
@@ -78,17 +79,17 @@ docgen render --template a.docx --values - --dry-run
 - 退出码：`0` 成功、`2` 参数、`3` 校验/冲突、`4` 解析、`5` IO
 - 只吃文件路径，不依赖模板库/数据库
 
-## Web
+## Web（单页工作台）
 
 ```bash
 docgen serve --port 8787
 ```
 
-- 拖拽上传多个 `.docx`
-- 书签 Tab / 单页长表单切换
-- 富文本工具栏
-- 勾选多个模板 → 同名合并 → 一次填写 → zip
-- 模板与解析结果持久化，重启后仍在
+- 左侧：模板列表、上传、拖拽、多选、批量；
+- 右侧：当前模板表单，切换模板只更新右侧，不跳转页面；
+- 勾选 2 个及以上模板，右侧自动变成合并填写；
+- 书签 Tab / 单页长表单、富文本、表格/图片编辑、分组设置都在同页完成；
+- 模板与解析结果持久化，重启后仍在。
 
 ## HTTP API
 
@@ -117,8 +118,8 @@ make release    # Linux + Windows 单文件 + SHA256SUMS
 产物：
 
 ```text
-dist/docgen-1.2.0-linux-x64
-dist/docgen-1.2.0-windows-x64.exe
+dist/docgen-1.3.0-linux-x64
+dist/docgen-1.3.0-windows-x64.exe
 dist/SHA256SUMS.txt
 ```
 

@@ -1,4 +1,4 @@
-# 架构（v1.2）
+# 架构（v1.3）
 
 > 相关：[需求](requirements.md) · [API](api.md) · [开发](development.md)
 
@@ -131,14 +131,17 @@ docgen lint/schema/...                     CLI（stdout 只输出 JSON）
 
 TTY 判定：`os.Stdout.Stat()` 的 `ModeCharDevice`。这样人双击/终端直接用会启动 Web，AI 子进程裸调不会挂起。
 
-## 8. Web
+## 8. Web（单页工作台）
 
 - 原生 HTML/CSS/JS，无框架、无构建、无 npm；
 - `go:embed` 三个文件；
-- 页面：模板库（上传/多选/批量）、表单（Tab/长表单/富文本）、分组设置；
-- 分组：改名/排序/移动字段，存 localStorage，按模板 id 记忆；
+- 单页布局：左侧 332px 侧栏（模板/上传/多选/批量），右侧主区表单；
+- 点击侧栏模板只替换右侧内容，不使用 hash 路由/页面跳转；
+- 勾选 2+ 模板 → 右侧自动切换为合并填写；
+- 书签 Tab / 单页长表单 / 富文本 / 表格图片 / 分组设置都在同页；
+- 分组：改名/排序/移动字段，存 localStorage；
 - 所有操作走本地 `/api`，下载用 Blob；
-- 设置 token 时，前端从 `?token=` 读取并加 `Authorization` 头。
+- token 前端从 `?token=` 读取并加 `Authorization` 头。
 
 ## 9. 构建
 
