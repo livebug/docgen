@@ -25,6 +25,8 @@ release:
 	@echo "built dist/docgen-$(VERSION)-linux-x64.tar.gz"
 	@echo "built dist/docgen-$(VERSION)-windows-x64.zip"
 	@echo "built dist/USAGE.zh-CN.md"
+	@echo "built dist/docgen-$(VERSION)-dev-offline.tar.gz"
+	@echo "built dist/docgen-$(VERSION)-dev-offline.zip"
 
 clean:
 	rm -rf dist

@@ -81,7 +81,7 @@ docgen 是本地优先的 Word 模板填充工具：
 
 | 层 | 选型 | 原因 |
 |---|---|---|
-| 语言 | Go 1.24 | 单文件、启动快、内存小、跨平台交叉编译 |
+| 语言 | Go 1.20+ | 单文件、启动快、内存小、跨平台交叉编译 |
 | HTTP | `net/http` | 标准库，零外部依赖 |
 | 压缩 | `archive/zip` | docx 本质是 zip |
 | XML | 自研轻量 DOM（`RawToken`） | 保留 `w:` 前缀，避免命名空间被重写 |
@@ -464,7 +464,9 @@ dist/docgen-<v>-linux-x64
 dist/docgen-<v>-windows-x64.exe
 dist/docgen-<v>-linux-x64.tar.gz
 dist/docgen-<v>-windows-x64.zip
-dist/使用说明.md
+dist/docgen-<v>-dev-offline.tar.gz
+dist/docgen-<v>-dev-offline.zip
+dist/USAGE.zh-CN.md
 dist/SHA256SUMS.txt
 ```
 

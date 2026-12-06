@@ -6,7 +6,7 @@
 - **CLI**：JSON 输入输出，适合 AI Agent / 脚本。
 - **单文件**：Go 编译，内嵌 Web + API，目标机不需要任何运行时。
 
-版本：**v1.6.1**（单文件 + 使用说明；文档/Skill 内嵌）
+版本：**v1.6.2**（离线开发包 + 单文件发行）
 
 ![单页工作台](docs/screenshots/10-templates.png)
 
@@ -87,6 +87,23 @@ docgen render --template a.docx --values - --dry-run
 - 退出码：`0` 成功、`2` 参数、`3` 校验/冲突、`4` 解析、`5` IO
 - 只吃文件路径，不依赖模板库/数据库
 
+## 离线开发包
+
+Release 提供 `docgen-<version>-dev-offline.tar.gz` / `.zip`：
+
+```bash
+tar -xzf docgen-1.6.2-dev-offline.tar.gz
+cd docgen-1.6.2-dev-offline
+sh build-offline.sh
+```
+
+- 只需要 **Go 1.20+**；
+- 不联网、不执行 `go get`、无第三方 Go 库；
+- 脚本设置 `GOPROXY=off`、`GOSUMDB=off`、`GOTOOLCHAIN=local`、`CGO_ENABLED=0`；
+- 自动 `go test ./...` 并构建 `dist/docgen`。
+
+详见 [离线开发说明](离线开发说明.md)。
+
 ## Web（单页工作台）
 
 ```bash
@@ -126,10 +143,12 @@ make release    # Linux/Windows 二进制 + 平台包 + 使用说明 + SHA256SUM
 产物：
 
 ```text
-dist/docgen-1.6.1-linux-x64
-dist/docgen-1.6.1-windows-x64.exe
-dist/docgen-1.6.1-linux-x64.tar.gz
-dist/docgen-1.6.1-windows-x64.zip
+dist/docgen-1.6.2-linux-x64
+dist/docgen-1.6.2-windows-x64.exe
+dist/docgen-1.6.2-linux-x64.tar.gz
+dist/docgen-1.6.2-windows-x64.zip
+dist/docgen-1.6.2-dev-offline.tar.gz
+dist/docgen-1.6.2-dev-offline.zip
 dist/USAGE.zh-CN.md
 dist/SHA256SUMS.txt
 ```
@@ -159,11 +178,12 @@ docs/                需求、架构、API、开发、变更
 
 | 资产 | 内容 |
 |---|---|
-| `docgen-1.6.1-linux-x64` | 裸二进制 |
-| `docgen-1.6.1-windows-x64.exe` | 裸二进制 |
-| `docgen-1.6.1-linux-x64.tar.gz` | 二进制 + `使用说明.md` |
-| `docgen-1.6.1-windows-x64.zip` | 二进制 + `使用说明.md` |
+| `docgen-1.6.2-linux-x64` | 裸二进制 |
+| `docgen-1.6.2-windows-x64.exe` | 裸二进制 |
+| `docgen-1.6.2-linux-x64.tar.gz` | 二进制 + `使用说明.md` |
+| `docgen-1.6.2-windows-x64.zip` | 二进制 + `使用说明.md` |
 | `USAGE.zh-CN.md` | 单独的使用说明 |
+| `docgen-1.6.2-dev-offline.tar.gz` / `.zip` | 源码离线开发包，只需 Go 1.20+ |
 | `SHA256SUMS.txt` | 全部资产校验 |
 
 完整文档、接口、AI 接入和 Skill 已编译进二进制：
@@ -197,6 +217,7 @@ cp -r skills/docgen .claude/skills/docgen
 ## 文档
 
 - [使用说明](使用说明.md)
+- [离线开发说明](离线开发说明.md)
 - [需求](docs/requirements.md)
 - [架构](docs/architecture.md)
 - [开发设计说明书](docs/design-spec.md) · [PDF](docs/design-spec.pdf)

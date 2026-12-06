@@ -2,7 +2,7 @@
 
 ## 环境
 
-- **Go ≥ 1.24**
+- **Go ≥ 1.20**
 - 可选：LibreOffice（人工检查 docx 版式）
 - **不需要 Node / npm / Bun / Python**
 

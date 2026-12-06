@@ -172,7 +172,8 @@ make release
   ├─ 裸二进制
   ├─ docgen-<v>-linux-x64.tar.gz   binary + 使用说明.md
   ├─ docgen-<v>-windows-x64.zip    binary + 使用说明.md
-  ├─ 使用说明.md
+  ├─ docgen-<v>-dev-offline.*      源码离线开发包（Go 1.20+）
+  ├─ USAGE.zh-CN.md
   └─ SHA256SUMS.txt
 ```
 

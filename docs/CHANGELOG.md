@@ -1,5 +1,19 @@
 # 变更记录
 
+## 1.6.2 — 2026-12-06
+
+### 离线开发包
+
+- 新增 `docgen-<v>-dev-offline.tar.gz` / `.zip`：
+  - 完整源码、web、testdata、docs、skills；
+  - `build-offline.sh` / `build-offline.bat`；
+  - `离线开发说明.md`；
+  - 不需要网络、第三方 Go 库、Node/Python。
+- `go.mod` 降到 **Go 1.20**，代码兼容 1.20+；
+- 构建脚本设置 `GOPROXY=off`、`GOSUMDB=off`、`GOTOOLCHAIN=local`、`CGO_ENABLED=0`；
+- `scripts/package_dev.py` 负责生成离线开发包；
+- 平台发行包仍为二进制 + 使用说明。
+
 ## 1.6.1 — 2026-12-06
 
 ### 发行包简化

@@ -8,6 +8,8 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from package_dev import build_dev_package
+
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 USAGE = ROOT / "使用说明.md"
@@ -67,7 +69,8 @@ def main():
 
     dist_usage = DIST / "USAGE.zh-CN.md"
     shutil.copy2(USAGE, dist_usage)
-    assets = [linux_bin, windows_bin, linux_tar, win_zip, dist_usage]
+    dev_assets = build_dev_package(version)
+    assets = [linux_bin, windows_bin, linux_tar, win_zip, dist_usage, *dev_assets]
     lines = [f"{sha256(p)}  {p.name}" for p in assets]
     (DIST / "SHA256SUMS.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     for p in assets:
