@@ -447,7 +447,7 @@ docgen render --template a.docx --values - --dry-run
 - `docgen ai --json`：version/skill/guide/commands；
 - `docgen ai --skill`：输出内嵌 SKILL.md；
 - `docgen ai --guide`：输出 AI 接入说明；
-- Release 同时提供平台包与 AI bundle。
+- Release 平台包只含二进制 + `使用说明.md`；文档/Skill 内嵌。
 
 ## 9. 构建与发布
 
@@ -464,7 +464,7 @@ dist/docgen-<v>-linux-x64
 dist/docgen-<v>-windows-x64.exe
 dist/docgen-<v>-linux-x64.tar.gz
 dist/docgen-<v>-windows-x64.zip
-dist/docgen-<v>-ai-bundle.zip
+dist/使用说明.md
 dist/SHA256SUMS.txt
 ```
 

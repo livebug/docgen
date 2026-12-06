@@ -18,3 +18,5 @@ jobs:
         run: go vet ./...
       - name: Build
         run: go build -trimpath -o /tmp/docgen ./cmd/docgen
+      - name: Package script syntax
+        run: python3 -m py_compile scripts/package_release.py

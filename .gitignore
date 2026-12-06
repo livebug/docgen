@@ -6,3 +6,5 @@
 *.code-workspace
 .vscode/
 .openidea/
+__pycache__/
+*.pyc

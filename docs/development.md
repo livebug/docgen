@@ -33,7 +33,7 @@ DOCGEN_DATA_DIR=/var/lib/docgen DOCGEN_TOKEN=secret ./dist/docgen serve
 | 命令 | 作用 |
 |---|---|
 | `make build` | 当前平台二进制 |
-| `make release` | Linux/Windows + SHA256SUMS |
+| `make release` | Linux/Windows + 平台包 + 使用说明 + SHA256SUMS |
 | `make test` | `go test ./...` |
 | `make vet` | `go vet ./...` |
 | `make run` | `go run ./cmd/docgen serve` |
@@ -120,6 +120,9 @@ make release
 ```text
 dist/docgen-<version>-linux-x64
 dist/docgen-<version>-windows-x64.exe
+dist/docgen-<version>-linux-x64.tar.gz   # 二进制 + 使用说明.md
+dist/docgen-<version>-windows-x64.zip    # 二进制 + 使用说明.md
+dist/使用说明.md
 dist/SHA256SUMS.txt
 ```
 

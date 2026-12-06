@@ -171,11 +171,11 @@ docgen help
 
 ## 8.4 发行包与 AI 接入
 
-- `make release` 生成裸二进制、Linux tar.gz、Windows zip、AI bundle；
-- 平台包内含 `docs/`、`skills/`、`AGENTS.md`、`AI-START.md`；
-- AI bundle 内含 AI 接入、接口、设计/测试说明与 `skills/`；
+- `make release` 生成裸二进制、Linux tar.gz、Windows zip、使用说明；
+- 平台包只含二进制 + `使用说明.md`；
+- 完整文档/接口/AI/Skill 编译进二进制，Web「文档」或 `docgen ai` 读取；
 - `docgen ai` 在无文档文件时输出接入步骤/Skill/Guide；
-- 版本 1.6.0 起作为发布资产一并上传。
+- 版本 1.6.1 起不再提供 ai-bundle。
 
 ## 9. API
 
@@ -226,4 +226,5 @@ docgen help
 | v1.4 ✅ | 页面搜索/帮助弹窗、接口说明、AI 接入说明、Skills 包 |
 | v1.5 ✅ | 离线内嵌文档/截图、Web 内文档层、Markdown 源码切换 |
 | v1.6 ✅ | 平台发行包 + AI bundle + `docgen ai` 接入命令 |
+| v1.6.1 ✅ | 发行包简化为二进制 + 使用说明；文档/Skill 内嵌 |
 | v1.7 | 用户体系、跨设备布局同步、文本框/脚注覆盖 |

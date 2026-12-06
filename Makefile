@@ -24,7 +24,7 @@ release:
 	@echo "built dist/docgen-$(VERSION)-windows-x64.exe"
 	@echo "built dist/docgen-$(VERSION)-linux-x64.tar.gz"
 	@echo "built dist/docgen-$(VERSION)-windows-x64.zip"
-	@echo "built dist/docgen-$(VERSION)-ai-bundle.zip"
+	@echo "built dist/使用说明.md"
 
 clean:
 	rm -rf dist

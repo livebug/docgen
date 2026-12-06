@@ -170,14 +170,14 @@ make release                             # Linux + Windows + SHA256
 ```text
 make release
   ├─ 裸二进制
-  ├─ docgen-<v>-linux-x64.tar.gz   binary + docs + skills + AI-START
-  ├─ docgen-<v>-windows-x64.zip    binary + docs + skills + AI-START
-  ├─ docgen-<v>-ai-bundle.zip      AI 接入/接口/设计/测试 + skills
+  ├─ docgen-<v>-linux-x64.tar.gz   binary + 使用说明.md
+  ├─ docgen-<v>-windows-x64.zip    binary + 使用说明.md
+  ├─ 使用说明.md
   └─ SHA256SUMS.txt
 ```
 
 - `scripts/package_release.py` 负责打包，Python 仅构建期使用；
-- 文档与截图同时编译进二进制，发行包只是额外可读副本；
+- 文档与截图同时编译进二进制；发行包只保留二进制 + 使用说明；
 - `docgen ai` 从内嵌目录输出接入步骤/Skill/Guide。
 
 ## 10. 决策
