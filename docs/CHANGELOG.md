@@ -1,5 +1,25 @@
 # 变更记录
 
+## 1.6.0 — 2026-12-06
+
+### 发行
+
+- `make release` 新增平台包：
+  - `docgen-<v>-linux-x64.tar.gz`
+  - `docgen-<v>-windows-x64.zip`
+  - `docgen-<v>-ai-bundle.zip`
+- 平台包内含二进制、README/AGENTS、`docs/`、`skills/`、`AI-START.md`；
+- AI bundle 内含 AI 接入/接口/设计/测试说明 + skills；
+- `SHA256SUMS.txt` 覆盖全部资产。
+
+### CLI
+
+- 新增 `docgen ai` / `--json` / `--skill` / `--guide`，无文档文件也能拿到 AI 接入步骤。
+
+### 测试
+
+- 新增 AI 命令测试，总计 34 个。
+
 ## 1.5.0 — 2026-12-06
 
 ### 新增

@@ -33,6 +33,15 @@ cp -r skills/docgen .claude/skills/docgen
 
 支持 `SKILL.md` 的工具直接指向 `skills/docgen` 即可；不支持的工具把 `SKILL.md` 内容粘进系统提示。
 
+## 发行包
+
+Release 的 `docgen-<version>-ai-bundle.zip` 已包含 `skills/`、`AGENTS.md`、`AI-START.md`、AI 接入/接口/设计/测试说明。  
+只拿到二进制时：
+
+```bash
+docgen ai --skill
+```
+
 ## 能力
 
 - lint / schema / render；

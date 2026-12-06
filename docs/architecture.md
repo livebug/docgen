@@ -1,4 +1,4 @@
-# 架构（v1.5）
+# 架构（v1.6）
 
 > 相关：[需求](requirements.md) · [API](api.md) · [开发](development.md)
 
@@ -164,6 +164,21 @@ make release                             # Linux + Windows + SHA256
 - `serve --host 0.0.0.0 --token secret` 支持局域网；
 - `/api/health` 与 OpenAPI 开放，其余 `/api/*` 需要 Bearer token；
 - 单一 token，无用户体系；Web 通过 `?token=` 写入 localStorage。
+
+## 9.2 发行包
+
+```text
+make release
+  ├─ 裸二进制
+  ├─ docgen-<v>-linux-x64.tar.gz   binary + docs + skills + AI-START
+  ├─ docgen-<v>-windows-x64.zip    binary + docs + skills + AI-START
+  ├─ docgen-<v>-ai-bundle.zip      AI 接入/接口/设计/测试 + skills
+  └─ SHA256SUMS.txt
+```
+
+- `scripts/package_release.py` 负责打包，Python 仅构建期使用；
+- 文档与截图同时编译进二进制，发行包只是额外可读副本；
+- `docgen ai` 从内嵌目录输出接入步骤/Skill/Guide。
 
 ## 10. 决策
 

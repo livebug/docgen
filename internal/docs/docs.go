@@ -42,6 +42,7 @@ var manifest = []entry{
 	{"development", "docs/development.md", "开发"},
 	{"case-table-vars", "docs/cases/table-vars-case.md", "案例"},
 	{"changelog", "docs/CHANGELOG.md", "变更"},
+	{"release-v1.6.0", "docs/releases/v1.6.0.md", "发布"},
 	{"release-v1.5.0", "docs/releases/v1.5.0.md", "发布"},
 	{"release-v1.4.0", "docs/releases/v1.4.0.md", "发布"},
 	{"release-v1.3.0", "docs/releases/v1.3.0.md", "发布"},

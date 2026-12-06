@@ -1,6 +1,6 @@
-# docgen 需求（v1.5）
+# docgen 需求（v1.6）
 
-- 版本：1.5.0
+- 版本：1.6.0
 - 日期：2026-12-06
 - 定位：本地优先的 Word 模板填充工具
 - 形态：**单二进制**（Go 内核 + 内嵌 Web），CLI 与 Web 双入口
@@ -169,6 +169,14 @@ docgen help
 - `GET /api/docs`、`GET /api/docs/{id}`；
 - Web「文档」层直接展示，不跳转。
 
+## 8.4 发行包与 AI 接入
+
+- `make release` 生成裸二进制、Linux tar.gz、Windows zip、AI bundle；
+- 平台包内含 `docs/`、`skills/`、`AGENTS.md`、`AI-START.md`；
+- AI bundle 内含 AI 接入、接口、设计/测试说明与 `skills/`；
+- `docgen ai` 在无文档文件时输出接入步骤/Skill/Guide；
+- 版本 1.6.0 起作为发布资产一并上传。
+
 ## 9. API
 
 见 [api.md](api.md)。核心：
@@ -217,4 +225,5 @@ docgen help
 | v1.3 ✅ | 单页工作台：左侧模板/配置，右侧填写，取消模板页/表单页跳转 |
 | v1.4 ✅ | 页面搜索/帮助弹窗、接口说明、AI 接入说明、Skills 包 |
 | v1.5 ✅ | 离线内嵌文档/截图、Web 内文档层、Markdown 源码切换 |
-| v1.6 | 用户体系、跨设备布局同步、文本框/脚注覆盖 |
+| v1.6 ✅ | 平台发行包 + AI bundle + `docgen ai` 接入命令 |
+| v1.7 | 用户体系、跨设备布局同步、文本框/脚注覆盖 |

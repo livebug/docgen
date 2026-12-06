@@ -1,4 +1,4 @@
-# Web 页面说明（v1.5）
+# Web 页面说明（v1.6）
 
 > PDF 版：[`web-ui.pdf`](web-ui.pdf)
 

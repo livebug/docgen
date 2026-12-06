@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"strings"
 
+	"docgen/internal/docs"
 	"docgen/internal/docx"
 	"docgen/internal/merge"
 	"docgen/internal/placeholder"
@@ -47,6 +48,7 @@ func Help(w io.Writer) {
   lint <文件.docx>...                检查占位符、字段与警告
   inspect <文件.docx>                查看字段与每处锚点（JSON）
   schema --template <文件.docx>      输出 values 的 JSON Schema
+  ai [--json] [--skill|--guide]      AI 接入快速说明
   render --template <文件.docx> \
          --values <values.json|-> \
          --out <结果.docx|结果.zip>   回填并导出（可重复 --template 批量）
@@ -103,6 +105,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return cmdInspect(args[1:], stdout, stderr)
 	case "schema":
 		return cmdSchema(args[1:], stdout, stderr)
+	case "ai":
+		return cmdAI(args[1:], stdout, stderr)
 	case "render":
 		return cmdRender(args[1:], stdout, stderr)
 	case "types":
@@ -235,6 +239,65 @@ func cmdInspect(args []string, stdout, stderr io.Writer) int {
 		return fail(stdout, true, exitParse, "PARSE_ERROR", err.Error(), nil)
 	}
 	return writeJSON(stdout, map[string]any{"ok": true, "result": result})
+}
+
+func cmdAI(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("ai", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	jsonOut := fs.Bool("json", false, "JSON 输出")
+	skill := fs.Bool("skill", false, "输出 SKILL.md")
+	guide := fs.Bool("guide", false, "输出 AI 接入说明")
+	if err := fs.Parse(args); err != nil {
+		return exitUsage
+	}
+	catalog, err := docs.Load()
+	if err != nil {
+		return fail(stdout, *jsonOut, exitIO, "DOCS_ERROR", err.Error(), nil)
+	}
+	if *skill {
+		doc, err := catalog.Get("skill-docgen")
+		if err != nil {
+			return fail(stdout, *jsonOut, exitIO, "DOCS_ERROR", err.Error(), nil)
+		}
+		fmt.Fprintln(stdout, doc.Markdown)
+		return exitOK
+	}
+	if *guide {
+		doc, err := catalog.Get("ai-integration")
+		if err != nil {
+			return fail(stdout, *jsonOut, exitIO, "DOCS_ERROR", err.Error(), nil)
+		}
+		fmt.Fprintln(stdout, doc.Markdown)
+		return exitOK
+	}
+	commands := []string{
+		"docgen lint template.docx --json",
+		"docgen schema --template template.docx",
+		"docgen render --template template.docx --values values.json --dry-run --json",
+		"docgen render --template template.docx --values values.json --out filled.docx --json",
+	}
+	if *jsonOut {
+		return writeJSON(stdout, map[string]any{
+			"ok": true, "version": version.Version,
+			"skill": "skills/docgen/SKILL.md", "guide": "docs/ai-integration.md",
+			"commands": commands,
+			"note":     "CLI-first；检查 placeholdersLeft == 0；Release AI bundle 含 skills/docs。",
+		})
+	}
+	fmt.Fprintf(stdout, `docgen %s — AI 接入
+
+CLI-first，不需要 MCP。推荐流程：
+  1. docgen lint template.docx --json
+  2. docgen schema --template template.docx
+  3. docgen render --template template.docx --values values.json --dry-run --json
+  4. docgen render --template template.docx --values values.json --out filled.docx --json
+
+检查最终 JSON 的 placeholdersLeft == 0。
+Skill：docgen ai --skill
+说明：docgen ai --guide
+Release 的 AI bundle 已包含 skills/ 与 docs/ai-integration.md。
+`, version.Version)
+	return exitOK
 }
 
 func cmdSchema(args []string, stdout, stderr io.Writer) int {

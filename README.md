@@ -6,7 +6,7 @@
 - **CLI**：JSON 输入输出，适合 AI Agent / 脚本。
 - **单文件**：Go 编译，内嵌 Web + API，目标机不需要任何运行时。
 
-版本：**v1.5.0**（离线内嵌文档 + 单页工作台）
+版本：**v1.6.0**（离线文档 + AI 打包 + 单页工作台）
 
 ![单页工作台](docs/screenshots/10-templates.png)
 
@@ -36,6 +36,8 @@
 - 工作台：左侧模板/上传/多选，右侧直接切换表单；不再有模板页/表单页跳转
 - 页面：模板搜索、AI 接入/接口弹窗、空状态快捷入口、复制命令
 - 离线文档：Markdown/截图编译进二进制，Web 内直接浏览，不跳转外部链接
+- AI 打包：Release 同时提供 Linux/Windows 发行包与 AI 专用包，内含 skills、AI 接入、接口文档
+- `docgen ai`：无需文档文件也能打印接入步骤/Skill
 - 多模板：同名字段合并、类型冲突检测、一次填写、批量 zip
 - 持久化：模板与解析结果存 JSON 索引 + 文件，重启不丢
 - 单文件：Linux 8.5 MB / Windows 8.7 MB，无 Go / Node / Python 依赖
@@ -124,8 +126,11 @@ make release    # Linux + Windows 单文件 + SHA256SUMS
 产物：
 
 ```text
-dist/docgen-1.5.0-linux-x64
-dist/docgen-1.5.0-windows-x64.exe
+dist/docgen-1.6.0-linux-x64
+dist/docgen-1.6.0-windows-x64.exe
+dist/docgen-1.6.0-linux-x64.tar.gz
+dist/docgen-1.6.0-windows-x64.zip
+dist/docgen-1.6.0-ai-bundle.zip
 dist/SHA256SUMS.txt
 ```
 
@@ -148,9 +153,27 @@ testdata/fixtures/   测试 docx
 docs/                需求、架构、API、开发、变更
 ```
 
+## 发行包
+
+`make release` 现在同时生成：
+
+| 资产 | 内容 |
+|---|---|
+| `docgen-1.6.0-linux-x64` | 裸二进制 |
+| `docgen-1.6.0-windows-x64.exe` | 裸二进制 |
+| `docgen-1.6.0-linux-x64.tar.gz` | 二进制 + README/AGENTS + `docs/` + `skills/` + AI-START |
+| `docgen-1.6.0-windows-x64.zip` | 同上，Windows 目录 |
+| `docgen-1.6.0-ai-bundle.zip` | AGENTS + AI 接入 + 接口/设计/测试 + `skills/` |
+| `SHA256SUMS.txt` | 全部资产校验 |
+
+解压即用；AI 可先读 `AI-START.md` 或 `skills/docgen/SKILL.md`。
+
 ## AI 接入 / Skills
 
 ```bash
+docgen ai                 # 打印接入步骤
+docgen ai --json          # 给 Agent 的 JSON
+docgen ai --skill         # 直接输出 SKILL.md
 docgen lint template.docx --json
 docgen schema --template template.docx
 docgen render --template template.docx --values values.json --out filled.docx --json

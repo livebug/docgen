@@ -16,6 +16,17 @@ description: Fill local Word .docx templates with docgen. Use when a task needs 
 
 **CLI-first，不要启动 Web/MCP**，除非用户明确要求接口/页面。
 
+## 先拿说明
+
+```bash
+docgen ai          # 接入步骤
+docgen ai --json   # Agent 可解析
+docgen ai --skill  # 本文件
+docgen ai --guide  # AI 接入说明
+```
+
+Release 的 `docgen-<version>-ai-bundle.zip` 已包含本 Skill 与 AI/接口文档。
+
 ## 黄金流程
 
 ```bash

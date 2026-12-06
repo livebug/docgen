@@ -23,6 +23,7 @@ docgen render --template template.docx --values values.json --out filled.docx --
 
 必须检查 JSON 的 `placeholdersLeft == 0`。
 
+只拿到二进制时：`docgen ai --skill`；Release 的 AI bundle 已内置 skills。  
 完整技能见 `skills/docgen/SKILL.md`，AI 接入说明见 `docs/ai-integration.md`，接口见 `docs/api.md`。
 
 ## 约束

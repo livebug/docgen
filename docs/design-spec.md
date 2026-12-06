@@ -3,7 +3,7 @@
 > PDF 版：[`design-spec.pdf`](design-spec.pdf)
 
 - 文档版本：1.0
-- 对应产品版本：v1.5.0
+- 对应产品版本：v1.6.0
 - 日期：2026-12-05
 - 状态：已实现
 - 读者：开发、测试、运维、AI 集成方
@@ -441,6 +441,14 @@ docgen render --template a.docx --values - --dry-run
 
 ---
 
+## 8.1 AI 接入命令
+
+- `docgen ai`：文本接入步骤；
+- `docgen ai --json`：version/skill/guide/commands；
+- `docgen ai --skill`：输出内嵌 SKILL.md；
+- `docgen ai --guide`：输出 AI 接入说明；
+- Release 同时提供平台包与 AI bundle。
+
 ## 9. 构建与发布
 
 ```bash
@@ -452,8 +460,11 @@ make release
 产物：
 
 ```text
-dist/docgen-1.2.0-linux-x64
-dist/docgen-1.2.0-windows-x64.exe
+dist/docgen-<v>-linux-x64
+dist/docgen-<v>-windows-x64.exe
+dist/docgen-<v>-linux-x64.tar.gz
+dist/docgen-<v>-windows-x64.zip
+dist/docgen-<v>-ai-bundle.zip
 dist/SHA256SUMS.txt
 ```
 

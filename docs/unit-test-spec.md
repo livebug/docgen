@@ -3,10 +3,10 @@
 > PDF 版：[`unit-test-spec.pdf`](unit-test-spec.pdf)
 
 - 文档版本：1.0
-- 对应产品版本：v1.5.0
+- 对应产品版本：v1.6.0
 - 日期：2026-12-05
 - 测试框架：Go `testing`
-- 状态：32 个测试函数全部通过
+- 状态：34 个测试函数全部通过
 
 ---
 
@@ -198,7 +198,14 @@ go build -trimpath -o /tmp/docgen ./cmd/docgen
 | UT-MD-002 | `TestRenderMissingImage` | 图片无法解析 | 输出 `md-missing-image` 占位 | PASS |
 | UT-DOC-001 | `TestCatalogLoadAndOfflineImages` | 目录加载、API 文档、README 截图 | ≥15 篇；HTML/源码正确；图片为 data URI、无外链 | PASS |
 
-### 5.8 持久化（UT-ST）
+### 5.8 CLI AI 命令（UT-CLI）
+
+| ID | 测试函数 | 验证点 | 预期 | 状态 |
+|---|---|---|---|---|
+| UT-CLI-001 | `TestAICommandJSON` | `docgen ai --json` | 退出 0；skill/guide/commands 正确 | PASS |
+| UT-CLI-002 | `TestAICommandSkill` | `docgen ai --skill` | 输出 SKILL.md 内容 | PASS |
+
+### 5.9 持久化（UT-ST）
 
 | ID | 测试函数 | 验证点 | 预期 | 状态 |
 |---|---|---|---|---|
@@ -217,9 +224,10 @@ go build -trimpath -o /tmp/docgen ./cmd/docgen
 | `internal/docx` | 17 | PASS |
 | `internal/markdown` | 2 | PASS |
 | `internal/docs` | 1 | PASS |
+| `internal/cli` | 2 | PASS |
 | `internal/merge` | 3 | PASS |
 | `internal/store` | 1 | PASS |
-| **合计** | **32** | **PASS** |
+| **合计** | **34** | **PASS** |
 
 ### 6.2 命令输出（摘要）
 
@@ -264,7 +272,7 @@ ok  docgen/internal/store
 
 | 项 | 说明 | 补偿措施 |
 |---|---|---|
-| CLI | `internal/cli` 无单元测试 | 手工命令 + 退出码检查 |
+| CLI 业务命令 | `internal/cli` 的 lint/render 仍主要靠手工；`ai` 已覆盖 | 手工命令 + 退出码检查 |
 | HTTP API | `internal/server` 无 httptest | curl / 浏览器 E2E |
 | OpenAPI | 无 schema 校验单测 | 手工 JSON 解析 |
 | 前端 JS | 无 JS 单测 | Puppeteer E2E |
@@ -373,4 +381,8 @@ internal/markdown/markdown_test.go
 
 internal/docs/docs_test.go
   TestCatalogLoadAndOfflineImages
+
+internal/cli/cli_test.go
+  TestAICommandJSON
+  TestAICommandSkill
 ```

@@ -2,12 +2,36 @@
 
 > PDF 版：[`ai-integration.pdf`](ai-integration.pdf)
 
-- 版本：v1.5.0
+- 版本：v1.6.0
 - 读者：AI Agent 开发者、Prompt 工程师、自动化脚本维护者
 - 配套 Skill：[skills/docgen/SKILL.md](../skills/docgen/SKILL.md)
 - 接口文档：[api.md](api.md)
 
 ---
+
+## 0. 从发行包开始
+
+Release 的 `docgen-<version>-ai-bundle.zip` 已包含：
+
+```text
+AI-START.md
+AGENTS.md
+docs/ai-integration.md
+docs/api.md
+docs/design-spec.md
+docs/unit-test-spec.md
+docs/web-ui.md
+skills/
+```
+
+只拿到二进制时也可以：
+
+```bash
+docgen ai          # 接入步骤
+docgen ai --json   # Agent 可解析
+docgen ai --skill  # 直接输出 SKILL.md
+docgen ai --guide  # 直接输出本文
+```
 
 ## 1. 结论先行
 

@@ -19,9 +19,12 @@ release:
 	mkdir -p dist
 	GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/docgen-$(VERSION)-linux-x64 ./cmd/docgen
 	GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/docgen-$(VERSION)-windows-x64.exe ./cmd/docgen
-	cd dist && sha256sum docgen-$(VERSION)-linux-x64 docgen-$(VERSION)-windows-x64.exe > SHA256SUMS.txt
+	python3 scripts/package_release.py $(VERSION)
 	@echo "built dist/docgen-$(VERSION)-linux-x64"
 	@echo "built dist/docgen-$(VERSION)-windows-x64.exe"
+	@echo "built dist/docgen-$(VERSION)-linux-x64.tar.gz"
+	@echo "built dist/docgen-$(VERSION)-windows-x64.zip"
+	@echo "built dist/docgen-$(VERSION)-ai-bundle.zip"
 
 clean:
 	rm -rf dist
