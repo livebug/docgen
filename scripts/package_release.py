@@ -65,7 +65,7 @@ def main():
         win_zip = DIST / f"docgen-{version}-windows-x64.zip"
         make_zip(win, win_zip)
 
-    dist_usage = DIST / "使用说明.md"
+    dist_usage = DIST / "USAGE.zh-CN.md"
     shutil.copy2(USAGE, dist_usage)
     assets = [linux_bin, windows_bin, linux_tar, win_zip, dist_usage]
     lines = [f"{sha256(p)}  {p.name}" for p in assets]

@@ -130,7 +130,7 @@ dist/docgen-1.6.1-linux-x64
 dist/docgen-1.6.1-windows-x64.exe
 dist/docgen-1.6.1-linux-x64.tar.gz
 dist/docgen-1.6.1-windows-x64.zip
-dist/使用说明.md
+dist/USAGE.zh-CN.md
 dist/SHA256SUMS.txt
 ```
 
@@ -163,7 +163,7 @@ docs/                需求、架构、API、开发、变更
 | `docgen-1.6.1-windows-x64.exe` | 裸二进制 |
 | `docgen-1.6.1-linux-x64.tar.gz` | 二进制 + `使用说明.md` |
 | `docgen-1.6.1-windows-x64.zip` | 二进制 + `使用说明.md` |
-| `使用说明.md` | 单独的使用说明 |
+| `USAGE.zh-CN.md` | 单独的使用说明 |
 | `SHA256SUMS.txt` | 全部资产校验 |
 
 完整文档、接口、AI 接入和 Skill 已编译进二进制：
